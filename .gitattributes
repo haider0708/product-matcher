@@ -1,0 +1,7 @@
+# LFS-tracked: large binary / data formats
+*.sqlite filter=lfs diff=lfs merge=lfs -text
+*.npz filter=lfs diff=lfs merge=lfs -text
+*.jsonl filter=lfs diff=lfs merge=lfs -text
+
+# product data JSONs for all 58+ shops (5–80 MB each)
+**/products_detailed.json filter=lfs diff=lfs merge=lfs -text

@@ -1,0 +1,25 @@
+{
+  "site": "mytek",
+  "success": true,
+  "status": "ok",
+  "error": null,
+  "stats": {
+    "site": "mytek",
+    "start_time": "2026-06-30T22:22:49.254515",
+    "end_time": "",
+    "duration_seconds": 0,
+    "total_categories": 856,
+    "categories_scraped": 856,
+    "categories_skipped": 0,
+    "categories_failed": 0,
+    "total_products": 21409,
+    "total_pages": 1086,
+    "retries_total": 47,
+    "workers_used": 16,
+    "errors": [],
+    "skipped": [],
+    "details_scraped": 21409
+  },
+  "output_path": "c:\\Users\\stage.td\\Desktop\\current_scrapping\\data\\mytek\\2026-06-30_22-22-49\\products.json",
+  "duration_seconds": 5171.952225446701
+}

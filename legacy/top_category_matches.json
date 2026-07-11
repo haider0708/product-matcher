@@ -1,0 +1,303 @@
+{
+  "generated_at": "2026-07-02T10:10:51.133Z",
+  "source_files": [
+    "mytek/products_detailed.json",
+    "spacenet/products_detailed.json",
+    "tunisianet/products_detailed.json"
+  ],
+  "notes": [
+    "exact = same top department across shops",
+    "close = same department family, but one shop splits or broadens the top category",
+    "single_shop = no defensible top-category equivalent in the other shops"
+  ],
+  "summary": {
+    "total_groups": 15,
+    "exact_groups": 7,
+    "close_groups": 5,
+    "single_shop_groups": 3,
+    "validation": {
+      "mytek": {
+        "source_unique": 14,
+        "mapped_unique": 14,
+        "missing": [],
+        "extra": [],
+        "duplicates": []
+      },
+      "spacenet": {
+        "source_unique": 14,
+        "mapped_unique": 14,
+        "missing": [],
+        "extra": [],
+        "duplicates": []
+      },
+      "tunisianet": {
+        "source_unique": 9,
+        "mapped_unique": 9,
+        "missing": [],
+        "extra": [],
+        "duplicates": []
+      }
+    }
+  },
+  "groups": [
+    {
+      "canonical": "Informatique et stockage",
+      "quality": "close",
+      "mytek": [
+        "INFORMATIQUE"
+      ],
+      "spacenet": [
+        "Informatique"
+      ],
+      "tunisianet": [
+        "Informatique",
+        "Stockage"
+      ],
+      "notes": "Tunisianet splits Stockage as a top category; Mytek and Spacenet keep storage under Informatique.",
+      "counts": {
+        "mytek": 4272,
+        "spacenet": 4533,
+        "tunisianet": 4791
+      }
+    },
+    {
+      "canonical": "Bureautique",
+      "quality": "exact",
+      "mytek": [
+        "BUREAUTIQUE"
+      ],
+      "spacenet": [
+        "Bureautique"
+      ],
+      "tunisianet": [
+        "Bureautique"
+      ],
+      "counts": {
+        "mytek": 1961,
+        "spacenet": 1787,
+        "tunisianet": 1180
+      }
+    },
+    {
+      "canonical": "Electromenager",
+      "quality": "exact",
+      "mytek": [
+        "ÉLECTROMENAGER"
+      ],
+      "spacenet": [
+        "Électroménager"
+      ],
+      "tunisianet": [
+        "Electroménager"
+      ],
+      "counts": {
+        "mytek": 3260,
+        "spacenet": 3295,
+        "tunisianet": 1874
+      }
+    },
+    {
+      "canonical": "Impression",
+      "quality": "exact",
+      "mytek": [
+        "IMPRESSION"
+      ],
+      "spacenet": [
+        "Impression"
+      ],
+      "tunisianet": [
+        "Impression"
+      ],
+      "counts": {
+        "mytek": 996,
+        "spacenet": 1243,
+        "tunisianet": 892
+      }
+    },
+    {
+      "canonical": "Reseaux et securite",
+      "quality": "exact",
+      "mytek": [
+        "RESEAUX & SECURITE"
+      ],
+      "spacenet": [
+        "Sécurité & Réseaux"
+      ],
+      "tunisianet": [
+        "Réseau & Sécurité"
+      ],
+      "counts": {
+        "mytek": 954,
+        "spacenet": 1127,
+        "tunisianet": 710
+      }
+    },
+    {
+      "canonical": "Telephonie tablette montre",
+      "quality": "close",
+      "mytek": [
+        "TELEPHONIE & MONTRE CONNECTÉE"
+      ],
+      "spacenet": [
+        "Téléphonie"
+      ],
+      "tunisianet": [
+        "Téléphonie & Tablette"
+      ],
+      "notes": "Mytek includes connected watches; Tunisianet includes tablets.",
+      "counts": {
+        "mytek": 1413,
+        "spacenet": 2088,
+        "tunisianet": 1112
+      }
+    },
+    {
+      "canonical": "TV photo son",
+      "quality": "exact",
+      "mytek": [
+        "TV | PHOTO & SON"
+      ],
+      "spacenet": [
+        "TV | Photo & Son"
+      ],
+      "tunisianet": [
+        "TV-Son-Photos"
+      ],
+      "counts": {
+        "mytek": 1461,
+        "spacenet": 1609,
+        "tunisianet": 1104
+      }
+    },
+    {
+      "canonical": "Gaming",
+      "quality": "exact",
+      "mytek": [
+        "GAMING"
+      ],
+      "spacenet": [
+        "Gaming"
+      ],
+      "tunisianet": [],
+      "counts": {
+        "mytek": 1212,
+        "spacenet": 2619,
+        "tunisianet": 0
+      }
+    },
+    {
+      "canonical": "Maison jardin brico meuble animalerie",
+      "quality": "close",
+      "mytek": [
+        "MAISON | BRICO & ANIMALERIE"
+      ],
+      "spacenet": [
+        "Maison, Jardin & Brico",
+        "Meuble"
+      ],
+      "tunisianet": [],
+      "notes": "Spacenet splits Meuble as its own top category; Mytek includes furniture under Maison/Brico/Animalerie.",
+      "counts": {
+        "mytek": 3230,
+        "spacenet": 3135,
+        "tunisianet": 0
+      }
+    },
+    {
+      "canonical": "Beaute sante mode",
+      "quality": "close",
+      "mytek": [
+        "MODE BEAUTÉ & SANTÉ"
+      ],
+      "spacenet": [
+        "Beauté & Santé"
+      ],
+      "tunisianet": [],
+      "notes": "Mytek includes fashion/mode in this top category.",
+      "counts": {
+        "mytek": 1232,
+        "spacenet": 2329,
+        "tunisianet": 0
+      }
+    },
+    {
+      "canonical": "Sports moto mobilite loisirs",
+      "quality": "close",
+      "mytek": [
+        "MOTO | SPORTS & LOISIRS"
+      ],
+      "spacenet": [
+        "Sport & Loisir"
+      ],
+      "tunisianet": [
+        "Mobilités & Sports"
+      ],
+      "counts": {
+        "mytek": 693,
+        "spacenet": 1246,
+        "tunisianet": 55
+      }
+    },
+    {
+      "canonical": "Bebe",
+      "quality": "exact",
+      "mytek": [
+        "BÉBÉ"
+      ],
+      "spacenet": [
+        "Bébé"
+      ],
+      "tunisianet": [],
+      "counts": {
+        "mytek": 237,
+        "spacenet": 493,
+        "tunisianet": 0
+      }
+    },
+    {
+      "canonical": "Jeux et jouets",
+      "quality": "single_shop",
+      "mytek": [
+        "JEUX & JOUETS"
+      ],
+      "spacenet": [],
+      "tunisianet": [],
+      "notes": "No clean top-category equivalent in the other shops.",
+      "counts": {
+        "mytek": 452,
+        "spacenet": 0,
+        "tunisianet": 0
+      }
+    },
+    {
+      "canonical": "Magazine",
+      "quality": "single_shop",
+      "mytek": [
+        "MAGAZINE"
+      ],
+      "spacenet": [],
+      "tunisianet": [],
+      "notes": "No clean top-category equivalent in the other shops.",
+      "counts": {
+        "mytek": 36,
+        "spacenet": 0,
+        "tunisianet": 0
+      }
+    },
+    {
+      "canonical": "Cadeau",
+      "quality": "single_shop",
+      "mytek": [],
+      "spacenet": [
+        "Cadeau"
+      ],
+      "tunisianet": [],
+      "notes": "Cross-cutting gift category; not safe to match to one normal department.",
+      "counts": {
+        "mytek": 0,
+        "spacenet": 4104,
+        "tunisianet": 0
+      }
+    }
+  ]
+}

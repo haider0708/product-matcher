@@ -1,0 +1,25 @@
+{
+  "site": "spacenet",
+  "success": true,
+  "status": "ok",
+  "error": null,
+  "stats": {
+    "site": "spacenet",
+    "start_time": "2026-06-30T22:22:49.212515",
+    "end_time": "",
+    "duration_seconds": 0,
+    "total_categories": 539,
+    "categories_scraped": 528,
+    "categories_skipped": 0,
+    "categories_failed": 0,
+    "total_products": 29608,
+    "total_pages": 0,
+    "retries_total": 0,
+    "workers_used": 16,
+    "errors": [],
+    "skipped": [],
+    "details_scraped": 29608
+  },
+  "output_path": "c:\\Users\\stage.td\\Desktop\\current_scrapping\\data\\spacenet\\2026-06-30_22-22-49\\products.json",
+  "duration_seconds": 1339.6197836399078
+}

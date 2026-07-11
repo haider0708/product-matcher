@@ -1,0 +1,12 @@
+{
+  "site": "mytek",
+  "shop": "mytek",
+  "scraped_at": "2026-06-30T23:49:01.077739",
+  "total_products": 21409,
+  "scrape_stats": {
+    "total_attempted": 21065,
+    "successful": 21409,
+    "failed": 0
+  },
+  "failed_details": []
+}

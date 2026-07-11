@@ -1,0 +1,25 @@
+{
+  "site": "tunisianet",
+  "success": true,
+  "status": "ok",
+  "error": null,
+  "stats": {
+    "site": "tunisianet",
+    "start_time": "2026-07-01T00:29:17.986906",
+    "end_time": "",
+    "duration_seconds": 0,
+    "total_categories": 229,
+    "categories_scraped": 221,
+    "categories_skipped": 0,
+    "categories_failed": 0,
+    "total_products": 11718,
+    "total_pages": 0,
+    "retries_total": 0,
+    "workers_used": 16,
+    "errors": [],
+    "skipped": [],
+    "details_scraped": 11718
+  },
+  "output_path": "c:\\Users\\stage.td\\Desktop\\current_scrapping\\data\\tunisianet\\2026-07-01_00-29-17\\products.json",
+  "duration_seconds": 472.23862648010254
+}

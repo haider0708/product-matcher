@@ -1,0 +1,12 @@
+{
+  "site": "tunisianet",
+  "shop": "tunisianet",
+  "scraped_at": "2026-07-01T00:37:10.049532",
+  "total_products": 11718,
+  "scrape_stats": {
+    "total_attempted": 926,
+    "successful": 11718,
+    "failed": 0
+  },
+  "failed_details": []
+}

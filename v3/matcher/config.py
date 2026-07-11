@@ -1,0 +1,184 @@
+import os
+from pathlib import Path
+
+import yaml
+from pydantic import BaseModel, Field
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+class DataConfig(BaseModel):
+    input_root: str = "../legacy v2/ALL DATA/merged_data_new/retail"
+    output_root: str = "output"
+    state_db: str = "state/matcher_v3.sqlite"
+    cache_dir: str = ".cache"
+    logs_dir: str = "logs"
+
+
+class IngestConfig(BaseModel):
+    min_title_chars: int = 3
+
+
+class EmbeddingConfig(BaseModel):
+    model: str = "BAAI/bge-m3"
+    fallback_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    device: str = "auto"
+    batch_size: int = 48
+    knn_top_k: int = 15
+    knn_min_similarity: float = 0.55
+
+
+class RerankerConfig(BaseModel):
+    model: str = "BAAI/bge-reranker-v2-m3"
+    batch_size: int = 16
+    accept_threshold: float = 0.93
+    reject_threshold: float = 0.10
+
+
+class ClassifierConfig(BaseModel):
+    enabled: bool = True
+    accept_threshold: float = 0.97
+    reject_threshold: float = 0.03
+    min_training_pairs: int = 500
+    retrain_after_new_labels: int = 50
+
+
+class Bm25Config(BaseModel):
+    top_k: int = 10
+
+
+class ScoringConfig(BaseModel):
+    auto_match_threshold: float = 0.92
+    auto_reject_threshold: float = 0.45
+    review_threshold: float = 0.75
+    max_review_queue: int = 50000
+
+
+class AuditConfig(BaseModel):
+    neighbor_top_k: int = 5
+    neighbor_similarity_threshold: float = 0.80
+    max_sweeps: int = 3
+
+
+class GoQuota(BaseModel):
+    requests: int
+    window_hours: float = 5.0
+
+
+class ModelPrice(BaseModel):
+    input: float = 0.0
+    output: float = 0.0
+
+
+class AIConfig(BaseModel):
+    enabled: bool = True
+    base_url: str = "https://opencode.ai/zen/v1"
+    # Go subscription endpoint (separate quota pool from Zen pay-per-token).
+    go_base_url: str = "https://opencode.ai/zen/go/v1"
+    api_key_env: str = "OPENCODE_API_KEY"
+    budget_usd: float = 20.0
+    batch_pairs: int = 8
+    concurrency: int = 6
+    request_timeout: float = 150.0
+    max_retries: int = 4
+    backoff_base_seconds: float = 2.0
+    cooldown_seconds: float = 90.0
+    circuit_breaker_failures: int = 6
+    exact_promotion_confidence: float = 0.92
+    family_confidence: float = 0.75
+    tiers: dict = Field(default_factory=lambda: {"free": [], "go": [], "paid": []})
+    go_quotas: dict = Field(default_factory=dict)
+    prices: dict = Field(default_factory=dict)
+
+    @property
+    def api_key(self):
+        return os.environ.get(self.api_key_env, "")
+
+    def price_for(self, model):
+        raw = self.prices.get(model) or {}
+        return ModelPrice(**raw)
+
+    def quota_for(self, model):
+        raw = self.go_quotas.get(model)
+        return GoQuota(**raw) if raw else None
+
+
+class ReviewConfig(BaseModel):
+    host: str = "127.0.0.1"
+    port: int = 8090
+
+
+class Config(BaseModel):
+    data: DataConfig = Field(default_factory=DataConfig)
+    ingest: IngestConfig = Field(default_factory=IngestConfig)
+    embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)
+    reranker: RerankerConfig = Field(default_factory=RerankerConfig)
+    classifier: ClassifierConfig = Field(default_factory=ClassifierConfig)
+    bm25: Bm25Config = Field(default_factory=Bm25Config)
+    scoring: ScoringConfig = Field(default_factory=ScoringConfig)
+    audit: AuditConfig = Field(default_factory=AuditConfig)
+    ai: AIConfig = Field(default_factory=AIConfig)
+    review: ReviewConfig = Field(default_factory=ReviewConfig)
+
+    def resolve(self, relative_path):
+        path = Path(relative_path)
+        if path.is_absolute():
+            return path
+        return (PROJECT_ROOT / path).resolve()
+
+    @property
+    def input_root(self):
+        override = os.environ.get("MATCHER_INPUT_ROOT")
+        return self.resolve(override or self.data.input_root)
+
+    @property
+    def output_root(self):
+        return self.resolve(self.data.output_root)
+
+    @property
+    def state_db_path(self):
+        return self.resolve(self.data.state_db)
+
+    @property
+    def cache_dir(self):
+        return self.resolve(self.data.cache_dir)
+
+    @property
+    def logs_dir(self):
+        return self.resolve(self.data.logs_dir)
+
+    @property
+    def budget_usd(self):
+        override = os.environ.get("MATCHER_BUDGET_USD")
+        if override:
+            try:
+                return float(override)
+            except ValueError:
+                pass
+        return self.ai.budget_usd
+
+
+def load_config(path=None):
+    config_path = Path(path) if path else PROJECT_ROOT / "config" / "default.yaml"
+    if config_path.exists():
+        raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+    else:
+        raw = {}
+    load_dotenv(PROJECT_ROOT / ".env")
+    return Config(**raw)
+
+
+def load_dotenv(path):
+    """Minimal .env loader: KEY=VALUE lines, no quoting rules, never overrides existing env."""
+    path = Path(path)
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value

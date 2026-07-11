@@ -1,0 +1,25 @@
+{
+  "site": "spacenet",
+  "shop": "spacenet",
+  "scraped_at": "2026-06-30T22:30:25.221876",
+  "duration_seconds": 440.943913936615,
+  "total_products": 29608,
+  "status": "ok",
+  "scrape_stats": {
+    "site": "spacenet",
+    "start_time": "2026-06-30T22:22:49.212515",
+    "end_time": "",
+    "duration_seconds": 0,
+    "total_categories": 539,
+    "categories_scraped": 528,
+    "categories_skipped": 0,
+    "categories_failed": 0,
+    "total_products": 29608,
+    "total_pages": 0,
+    "retries_total": 0,
+    "workers_used": 16,
+    "errors": [],
+    "skipped": []
+  },
+  "failed_categories": []
+}

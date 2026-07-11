@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.matcher_cache/
+matcher_state.sqlite
+manual_review_queue_ai.json
+model_benchmark_results.json
+manual_labels.csv
+manual_labels.jsonl
+run_quality_dashboard.html

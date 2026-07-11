@@ -1,0 +1,25 @@
+{
+  "site": "tunisianet",
+  "shop": "tunisianet",
+  "scraped_at": "2026-07-01T00:33:19.605997",
+  "duration_seconds": 226.67909026145935,
+  "total_products": 11718,
+  "status": "ok",
+  "scrape_stats": {
+    "site": "tunisianet",
+    "start_time": "2026-07-01T00:29:17.986906",
+    "end_time": "",
+    "duration_seconds": 0,
+    "total_categories": 229,
+    "categories_scraped": 221,
+    "categories_skipped": 0,
+    "categories_failed": 0,
+    "total_products": 11718,
+    "total_pages": 0,
+    "retries_total": 0,
+    "workers_used": 16,
+    "errors": [],
+    "skipped": []
+  },
+  "failed_categories": []
+}

@@ -1,0 +1,27 @@
+# environments / secrets
+.env
+.venv/
+venv/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# matcher artifacts (v3)
+v3/output/
+v3/logs/
+v3/state/
+v3/.cache/
+
+# legacy run artifacts (regeneratable outputs, not source)
+legacy v2/old output/
+legacy v2/.matcher_cache/
+legacy v2/logs/
+**/.matcher_logs/

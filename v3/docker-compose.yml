@@ -1,0 +1,24 @@
+services:
+  matcher:
+    build: .
+    environment:
+      - OPENCODE_API_KEY=${OPENCODE_API_KEY}
+      - MATCHER_INPUT_ROOT=/data
+    volumes:
+      - "../legacy v2/ALL DATA/merged_data_new/retail:/data:ro"
+      - ./output:/app/output
+      - ./state:/app/state
+      - ./.cache:/app/.cache
+    command: ["run"]
+
+  review:
+    build: .
+    environment:
+      - MATCHER_INPUT_ROOT=/data
+    volumes:
+      - "../legacy v2/ALL DATA/merged_data_new/retail:/data:ro"
+      - ./output:/app/output
+      - ./state:/app/state
+    ports:
+      - "8090:8090"
+    command: ["review", "--host", "0.0.0.0"]

@@ -1,0 +1,198 @@
+data:
+  # Relative paths resolve against the v3/ project root.
+  input_root: "../legacy v2/ALL DATA/merged_data_new/retail"
+  output_root: "output"
+  state_db: "state/matcher_v3.sqlite"
+  cache_dir: ".cache"
+  logs_dir: "logs"
+
+ingest:
+  min_title_chars: 3
+
+embedding:
+  model: "BAAI/bge-m3"    # best multilingual embedder that fits the 6 GB GPU (fp16)
+  fallback_model: "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+  device: "auto"          # auto | cuda | cpu
+  batch_size: 48
+  knn_top_k: 15
+  knn_min_similarity: 0.55
+
+reranker:
+  model: "BAAI/bge-reranker-v2-m3"
+  batch_size: 16   # conservative for 6 GB GPUs (bge-m3 + reranker do not coexist)
+  # score >= accept and no hard rule conflicts -> auto-match
+  accept_threshold: 0.93
+  # score <= reject -> auto-reject
+  reject_threshold: 0.10
+
+classifier:
+  enabled: true
+  accept_threshold: 0.97
+  reject_threshold: 0.03
+  min_training_pairs: 500
+  retrain_after_new_labels: 50
+
+bm25:
+  top_k: 10
+
+scoring:
+  auto_match_threshold: 0.92
+  auto_reject_threshold: 0.50
+  review_threshold: 0.75
+  max_review_queue: 50000
+
+audit:
+  neighbor_top_k: 5
+  neighbor_similarity_threshold: 0.80
+  max_sweeps: 5
+
+ai:
+  enabled: true
+  base_url: "https://opencode.ai/zen/v1"        # Zen: free + pay-per-token models
+  go_base_url: "https://opencode.ai/zen/go/v1"  # Go: subscription quota pool
+  api_key_env: "OPENCODE_API_KEY"
+  budget_usd: 20.0
+  batch_pairs: 8
+  concurrency: 6
+  request_timeout: 150
+  max_retries: 4
+  backoff_base_seconds: 2.0
+  cooldown_seconds: 90
+  circuit_breaker_failures: 6
+  exact_promotion_confidence: 0.92
+  family_confidence: 0.75
+  # STRICT priority order (user-mandated) — free models ALWAYS tried first:
+  #   1. go       — ALL Go subscription models (free within $12/5h quota)
+  #   2. free     — ALL Zen free models ($0), best quality first
+  #   3. go_paid  — Go endpoint beyond free quota (paid, cheapest first)
+  #   4. paid     — gpt-5-nano first ($0.05, the cheapest model on Zen),
+  #                 then remaining Zen paid models cheapest first
+  #
+  # The router's pick() iterates from tier 1 every call, so when a free model's
+  # cooldown expires or its 5h quota window resets, the router instantly goes
+  # back to free models — "always prioritize the free models" is automatic.
+  #
+  # Go usage limits (docs, Jul 2026): $12 / 5h, $30 / week, $60 / month.
+  # deepseek-v4-flash: 31,650 req/5h, mimo-v2.5: 30,100 req/5h (cheapest burn).
+  # /chat/completions works universally on both endpoints (verified).
+  tiers:
+    # --- Tier 1: free models on Go (subscription quota) ---
+    # Ordered by input price; per-model quotas prevent overusing the cheap ones.
+    go:
+      - deepseek-v4-flash          # $0.14 in  — 31,650 req/5h
+      - mimo-v2.5                  # $0.14 in  — 30,100 req/5h
+      - qwen3.5-plus              # $0.20 in  — ~4,300 req/5h
+      - minimax-m2.7              # $0.30 in  — 3,400 req/5h
+      - minimax-m3                # $0.30 in  — 3,200 req/5h
+      - minimax-m2.5              # $0.30 in  — ~3,000 req/5h
+      - qwen3.7-plus              # $0.40 in  — 4,300 req/5h
+      - qwen3.6-plus              # $0.50 in  — 3,300 req/5h
+      - kimi-k2.5                 # $0.60 in  — ~1,500 req/5h
+      - kimi-k2.6                 # $0.95 in  — 1,150 req/5h
+      - kimi-k2.7-code            # $0.95 in  — 1,350 req/5h
+      - glm-5                     # $1.00 in  — ~880 req/5h
+      - glm-5.1                   # $1.40 in  — 880 req/5h
+      - glm-5.2                   # $1.40 in  — 880 req/5h
+      - deepseek-v4-pro           # $1.74 in  — 3,450 req/5h
+      - mimo-v2.5-pro             # $1.74 in  — 3,250 req/5h
+      - qwen3.7-max               # $2.50 in  — 950 req/5h
+      - hy3-preview               # price unknown
+      - mimo-v2-omni              # price unknown
+      - mimo-v2-pro               # price unknown
+
+    # --- Tier 2: free models on Zen ($0) ---
+    free:
+      - deepseek-v4-flash-free
+      - mimo-v2.5-free
+      - nemotron-3-ultra-free
+      - north-mini-code-free
+      - big-pickle
+      - hy3-free
+
+    # --- Tier 3: models on Go (paid, beyond free quota) ---
+    # Same 20 Go models, cheapest first. Requires 'Use balance' enabled in
+    # the OpenCode console to bill Zen balance after the free quota is exhausted.
+    go_paid:
+      - deepseek-v4-flash
+      - mimo-v2.5
+      - qwen3.5-plus
+      - minimax-m2.7
+      - minimax-m3
+      - minimax-m2.5
+      - qwen3.7-plus
+      - qwen3.6-plus
+      - kimi-k2.5
+      - kimi-k2.6
+      - kimi-k2.7-code
+      - glm-5
+      - glm-5.1
+      - glm-5.2
+      - deepseek-v4-pro
+      - mimo-v2.5-pro
+      - qwen3.7-max
+      - hy3-preview
+      - mimo-v2-omni
+      - mimo-v2-pro
+
+    # --- Tier 4: Zen paid (gpt-5-nano first, then cheapest-first) ---
+    # gpt-5-nano is the primary paid fallback ($0.05 in — cheapest model on Zen).
+    paid:
+      - gpt-5-nano                # $0.05 in / $0.40 out  ← primary fallback
+      - gpt-5.4-nano              # $0.20 in / $1.25 out
+      - minimax-m2.7              # $0.30 in / $1.20 out
+      - minimax-m3                # $0.30 in / $1.20 out
+      - qwen3.6-plus              # $0.50 in / $3.00 out
+      - kimi-k2.7-code            # $0.95 in / $4.00 out
+      - glm-5.2                   # $1.40 in / $4.40 out
+
+  # Client-side per-model request windows for the Go free-quota tier.
+  # Conservative ~90% of the documented 5h estimate (shared $12/5h window).
+  # Models without an entry are not client-side limited (server enforces overall quota).
+  go_quotas:
+    deepseek-v4-flash: { requests: 28000, window_hours: 5 }
+    mimo-v2.5: { requests: 27000, window_hours: 5 }
+    qwen3.5-plus: { requests: 3800, window_hours: 5 }
+    minimax-m2.7: { requests: 3000, window_hours: 5 }
+    minimax-m3: { requests: 2800, window_hours: 5 }
+    minimax-m2.5: { requests: 2700, window_hours: 5 }
+    qwen3.7-plus: { requests: 3800, window_hours: 5 }
+    qwen3.6-plus: { requests: 2900, window_hours: 5 }
+    kimi-k2.5: { requests: 1300, window_hours: 5 }
+    kimi-k2.6: { requests: 1000, window_hours: 5 }
+    kimi-k2.7-code: { requests: 1200, window_hours: 5 }
+    glm-5: { requests: 790, window_hours: 5 }
+    glm-5.1: { requests: 790, window_hours: 5 }
+    glm-5.2: { requests: 790, window_hours: 5 }
+    deepseek-v4-pro: { requests: 3100, window_hours: 5 }
+    mimo-v2.5-pro: { requests: 2900, window_hours: 5 }
+    qwen3.7-max: { requests: 850, window_hours: 5 }
+
+  # USD per 1M tokens (input / output) for budget accounting on paid tiers.
+  # Sources: OpenCode Go docs (Jul 2026) + Zen docs. Estimated entries marked est.
+  prices:
+    deepseek-v4-flash: { input: 0.14, output: 0.28 }
+    mimo-v2.5: { input: 0.14, output: 0.28 }
+    qwen3.5-plus: { input: 0.20, output: 1.20 }
+    minimax-m2.7: { input: 0.30, output: 1.20 }
+    minimax-m3: { input: 0.30, output: 1.20 }
+    minimax-m2.5: { input: 0.30, output: 1.20 }
+    qwen3.7-plus: { input: 0.40, output: 1.60 }
+    qwen3.6-plus: { input: 0.50, output: 3.00 }
+    kimi-k2.5: { input: 0.60, output: 3.00 }
+    kimi-k2.6: { input: 0.95, output: 4.00 }
+    kimi-k2.7-code: { input: 0.95, output: 4.00 }
+    glm-5: { input: 1.00, output: 3.20 }
+    glm-5.1: { input: 1.40, output: 4.40 }
+    glm-5.2: { input: 1.40, output: 4.40 }
+    deepseek-v4-pro: { input: 1.74, output: 3.48 }
+    mimo-v2.5-pro: { input: 1.74, output: 3.48 }
+    qwen3.7-max: { input: 2.50, output: 7.50 }
+    hy3-preview: { input: 1.00, output: 3.00 }      # est
+    mimo-v2-omni: { input: 2.00, output: 5.00 }      # est
+    mimo-v2-pro: { input: 2.00, output: 5.00 }       # est
+    gpt-5-nano: { input: 0.05, output: 0.40 }
+    gpt-5.4-nano: { input: 0.20, output: 1.25 }
+
+review:
+  host: "127.0.0.1"
+  port: 8090

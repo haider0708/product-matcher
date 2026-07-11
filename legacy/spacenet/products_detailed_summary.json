@@ -1,0 +1,12 @@
+{
+  "site": "spacenet",
+  "shop": "spacenet",
+  "scraped_at": "2026-06-30T22:45:08.744298",
+  "total_products": 29608,
+  "scrape_stats": {
+    "total_attempted": 2729,
+    "successful": 29608,
+    "failed": 0
+  },
+  "failed_details": []
+}

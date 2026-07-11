@@ -1,0 +1,3390 @@
+{
+  "categories": [
+    {
+      "name": "Informatique",
+      "url": "https://spacenet.tn/4-informatique",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Ordinateur portable",
+          "url": "https://spacenet.tn/18-ordinateur-portable",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "PC Portable",
+              "url": "https://spacenet.tn/74-pc-portable-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pc Portable Gamer",
+              "url": "https://spacenet.tn/204-pc-portable-gamer-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "PC Portable Pro",
+              "url": "https://spacenet.tn/321-pc-portables-pro-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Apple MacBook",
+              "url": "https://spacenet.tn/213-pc-apple-macbook-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "PC portable IA",
+              "url": "https://spacenet.tn/1715-pc-portable-ia",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Ordinateur Bureau",
+          "url": "https://spacenet.tn/73-ordinateur-bureau-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "PC Bureau",
+              "url": "https://spacenet.tn/79-pc-bureau-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "PC Tout En Un",
+              "url": "https://spacenet.tn/80-pc-tout-en-un-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "PC Gamer",
+              "url": "https://spacenet.tn/205-ordinateur-de-bureau-gamer-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "PC iMac",
+              "url": "https://spacenet.tn/214-imac",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Ecrans",
+          "url": "https://spacenet.tn/82-ecran-ordinateur-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Ecrans Grand public",
+              "url": "https://spacenet.tn/1140-ecrans-grand-public",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ecrans gaming",
+              "url": "https://spacenet.tn/388-ecran-gamer-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ecrans professionnels",
+              "url": "https://spacenet.tn/1142-ecrans-professionnels",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ecrans interactifs",
+              "url": "https://spacenet.tn/1143-ecrans-interactifs",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires pour écrans",
+              "url": "https://spacenet.tn/1144-accessoires-pour-ecrans",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Serveurs",
+          "url": "https://spacenet.tn/145-serveurs-cloud-informatique-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Serveur Tour",
+              "url": "https://spacenet.tn/146-serveurs-hp",
+              "level": "subcategory"
+            },
+            {
+              "name": "Serveur Rack",
+              "url": "https://spacenet.tn/147-serveur-rack",
+              "level": "subcategory"
+            },
+            {
+              "name": "Station De Travail",
+              "url": "https://spacenet.tn/297-station-de-travail",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Tablette",
+          "url": "https://spacenet.tn/14-tablette-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Tablette Android",
+              "url": "https://spacenet.tn/15-tablette-android-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tablettes Graphique",
+              "url": "https://spacenet.tn/433-tablettes-graphique-Tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "iPad",
+              "url": "https://spacenet.tn/215-ipad",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Tablette",
+              "url": "https://spacenet.tn/17-accessoires-tablettes-tunisie",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Logiciel",
+          "url": "https://spacenet.tn/61-logiciels-windows",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Antivirus & Sécurité",
+              "url": "https://spacenet.tn/62-anti-virus",
+              "level": "subcategory"
+            },
+            {
+              "name": "Microsoft",
+              "url": "https://spacenet.tn/86-microsoft",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Accessoires & Périphérique",
+          "url": "https://spacenet.tn/77-accessoires-ordinateurs-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Sacoche & Sac À Dos",
+              "url": "https://spacenet.tn/99-sacoche",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pack Clavier & Souris",
+              "url": "https://spacenet.tn/340-clavier-souris",
+              "level": "subcategory"
+            },
+            {
+              "name": "Clavier",
+              "url": "https://spacenet.tn/675-clavier",
+              "level": "subcategory"
+            },
+            {
+              "name": "Souris",
+              "url": "https://spacenet.tn/676-souris",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tapis Souris",
+              "url": "https://spacenet.tn/636-tapis-souris",
+              "level": "subcategory"
+            },
+            {
+              "name": "Casque",
+              "url": "https://spacenet.tn/561-casque",
+              "level": "subcategory"
+            },
+            {
+              "name": "Refroidisseur",
+              "url": "https://spacenet.tn/336-refroidisseurs",
+              "level": "subcategory"
+            },
+            {
+              "name": "Hub USB",
+              "url": "https://spacenet.tn/638-hub-usb",
+              "level": "subcategory"
+            },
+            {
+              "name": "Manette Jeux PC",
+              "url": "https://spacenet.tn/387-manette-jeux-pc",
+              "level": "subcategory"
+            },
+            {
+              "name": "Web Cam",
+              "url": "https://spacenet.tn/497-web-cam",
+              "level": "subcategory"
+            },
+            {
+              "name": "Multiprises",
+              "url": "https://spacenet.tn/533-multiprises",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires visioconférence",
+              "url": "https://spacenet.tn/566-accessoires-visioconference",
+              "level": "subcategory"
+            },
+            {
+              "name": "Station d'accueil",
+              "url": "https://spacenet.tn/934-station-d-accueil",
+              "level": "subcategory"
+            },
+            {
+              "name": "Nettoyage & Entretien",
+              "url": "https://spacenet.tn/1646-nettoyage-entretien",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Divers",
+              "url": "https://spacenet.tn/334-accessoires-divers",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Composants Informatique",
+          "url": "https://spacenet.tn/19-peripheriques-composants-informatique",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Processeur",
+              "url": "https://spacenet.tn/20-processeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Carte Graphique",
+              "url": "https://spacenet.tn/21-carte-graphique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Carte Mère",
+              "url": "https://spacenet.tn/22-carte-mere",
+              "level": "subcategory"
+            },
+            {
+              "name": "Barrette Mémoire",
+              "url": "https://spacenet.tn/25-barrette-memoire",
+              "level": "subcategory"
+            },
+            {
+              "name": "Boitier",
+              "url": "https://spacenet.tn/27-boitier",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ventilateur",
+              "url": "https://spacenet.tn/37-ventilo",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bloc D'alimentation",
+              "url": "https://spacenet.tn/41-alimentation",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pâte Thermique",
+              "url": "https://spacenet.tn/1067-pate-thermique ",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lecteur & Graveur",
+              "url": "https://spacenet.tn/258-lecteur-cd-dvd",
+              "level": "subcategory"
+            },
+            {
+              "name": "Afficheur PC Portable",
+              "url": "https://spacenet.tn/325-afficheur-pc-portable",
+              "level": "subcategory"
+            },
+            {
+              "name": "Batterie PC Portable",
+              "url": "https://spacenet.tn/326-batterie-pc-portable",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chargeur PC Portable",
+              "url": "https://spacenet.tn/531-chargeur-pc-portable",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Stockage",
+          "url": "https://spacenet.tn/23-support-de-stockage",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Disque Dur Interne",
+              "url": "https://spacenet.tn/24-disque-dur-interne-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Disque Dur Externe",
+              "url": "https://spacenet.tn/101-disque-dur-externe-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Disque Dur SSD",
+              "url": "https://spacenet.tn/236-disque-dur-ssd-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Disque Vidéo Surveillance",
+              "url": "https://spacenet.tn/246-disque-surveillance",
+              "level": "subcategory"
+            },
+            {
+              "name": "Serveur de stockage",
+              "url": "https://spacenet.tn/476-serveur-de-stockage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Carte Mémoire",
+              "url": "https://spacenet.tn/104-carte-memoire",
+              "level": "subcategory"
+            },
+            {
+              "name": "Clé USB",
+              "url": "https://spacenet.tn/28-flash-disque",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lecteur De carte",
+              "url": "https://spacenet.tn/48-lecteur-de-carte",
+              "level": "subcategory"
+            },
+            {
+              "name": "CD & DVD",
+              "url": "https://spacenet.tn/273-cd-dvd",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Stockage",
+              "url": "https://spacenet.tn/362-accessoires-stockage",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Gaming",
+      "url": "https://spacenet.tn/44-gamer-pc-ps4-tunisie",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Pc Gamer",
+          "url": "https://spacenet.tn/203-pc-gamer-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Ordinateur Portable Gamer",
+              "url": "https://spacenet.tn/204-pc-portable-gamer-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ordinateur de Bureau Gamer",
+              "url": "https://spacenet.tn/205-ordinateur-de-bureau-gamer-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Setup Gaming",
+              "url": "https://spacenet.tn/1390-setup-gaming",
+              "level": "subcategory"
+            },
+            {
+              "name": "Asus Gaming",
+              "url": "https://spacenet.tn/957-asus-gaming",
+              "level": "subcategory"
+            },
+            {
+              "name": "Dell Gaming",
+              "url": "https://spacenet.tn/961-dell-gaming",
+              "level": "subcategory"
+            },
+            {
+              "name": "Gigabyte Gaming",
+              "url": "https://spacenet.tn/962-gigabyte-gaming",
+              "level": "subcategory"
+            },
+            {
+              "name": "HP Gaming",
+              "url": "https://spacenet.tn/955-hp-gaming",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lenovo Gaming",
+              "url": "https://spacenet.tn/971-lenovo-gaming",
+              "level": "subcategory"
+            },
+            {
+              "name": "MSI Gaming",
+              "url": "https://spacenet.tn/972-msi-gaming",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ecran Gamer",
+              "url": "https://spacenet.tn/388-ecran-gamer-tunisie",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Accessoires Gamer",
+          "url": "https://spacenet.tn/218-accessoires-gamer-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Souris Gamer",
+              "url": "https://spacenet.tn/219-souris-gamer",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tapis De Souris Gamer",
+              "url": "https://spacenet.tn/220-tapis-de-souris-gamer",
+              "level": "subcategory"
+            },
+            {
+              "name": "Clavier Gamer",
+              "url": "https://spacenet.tn/221-clavier-gamer",
+              "level": "subcategory"
+            },
+            {
+              "name": "Micro-Casque Gamer",
+              "url": "https://spacenet.tn/259-micro-casque-gamer",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pack Gaming",
+              "url": "https://spacenet.tn/743-pack-gaming-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Microphone Gaming",
+              "url": "https://spacenet.tn/613-microphone-gaming",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sac à Dos",
+              "url": "https://spacenet.tn/725-sac-a-dos",
+              "level": "subcategory"
+            },
+            {
+              "name": "Refroidisseur",
+              "url": "https://spacenet.tn/261-refroidisseur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Haut Parleur Gamer",
+              "url": "https://spacenet.tn/262-haut-parleur-gamer-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chaise Gaming",
+              "url": "https://spacenet.tn/282-chaise-gaming",
+              "level": "subcategory"
+            },
+            {
+              "name": "Controller & Manette De Jeux",
+              "url": "https://spacenet.tn/409-controller-manette-de-jeux",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Composants Gamer",
+          "url": "https://spacenet.tn/389-composants-gamer-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Processeur",
+              "url": "https://spacenet.tn/399-processeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Carte Mère",
+              "url": "https://spacenet.tn/394-cartes-meres",
+              "level": "subcategory"
+            },
+            {
+              "name": "Carte graphique",
+              "url": "https://spacenet.tn/397-cartes-graphiques",
+              "level": "subcategory"
+            },
+            {
+              "name": "Mémoire RAM",
+              "url": "https://spacenet.tn/398-memoires-ram",
+              "level": "subcategory"
+            },
+            {
+              "name": "Disque dur SSD/HDD",
+              "url": "https://spacenet.tn/395-disque-dur-ssd-hdd-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Boîtier",
+              "url": "https://spacenet.tn/393-boitier",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bloc d'alimentation",
+              "url": "https://spacenet.tn/724-bloc-d-alimentation",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ventilateur",
+              "url": "https://spacenet.tn/726-ventilateur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Refroidisseur Pc Bureau",
+              "url": "https://spacenet.tn/744-refroidisseur-pc-bureau",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Console de Jeux",
+          "url": "https://spacenet.tn/222-console-de-jeux",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "PS4 & PS5",
+              "url": "https://spacenet.tn/223-ps4-ps5",
+              "level": "subcategory"
+            },
+            {
+              "name": "Nintendo",
+              "url": "https://spacenet.tn/274-nintendo",
+              "level": "subcategory"
+            },
+            {
+              "name": "Xbox",
+              "url": "https://spacenet.tn/767-xbox",
+              "level": "subcategory"
+            },
+            {
+              "name": "Game Box",
+              "url": "https://spacenet.tn/667-game-box",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Jeux Vidéo",
+          "url": "https://spacenet.tn/390-jeux-video-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Jeux PS4",
+              "url": "https://spacenet.tn/402-jeux-ps4-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Jeux Nintendo",
+              "url": "https://spacenet.tn/403-jeux-nintendo",
+              "level": "subcategory"
+            },
+            {
+              "name": "Jeux Xbox One",
+              "url": "https://spacenet.tn/404-jeux-xbox-one",
+              "level": "subcategory"
+            },
+            {
+              "name": "Jeux PC",
+              "url": "https://spacenet.tn/405-jeux-pc-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Jeux PS5",
+              "url": "https://spacenet.tn/523-jeux-ps5",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Accessoires Console",
+          "url": "https://spacenet.tn/391-accessoires-console-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Manette PS4 & PS5",
+              "url": "https://spacenet.tn/406-manette-ps4-ps5",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Divers",
+              "url": "https://spacenet.tn/408-accessoires-divers",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Téléphonie",
+      "url": "https://spacenet.tn/12-telephonie",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Smartphone & Mobile",
+          "url": "https://spacenet.tn/13-smartphone-mobile-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Téléphone Portable",
+              "url": "https://spacenet.tn/89-telephone-portable-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Smartphone Android",
+              "url": "https://spacenet.tn/130-smartphone-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "iphone",
+              "url": "https://spacenet.tn/211-iphone-tunisie",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Téléphone Fixe",
+          "url": "https://spacenet.tn/206-telephonie-fixe-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Téléphone Sans Fil",
+              "url": "https://spacenet.tn/207-telephone-sans-fil-dect",
+              "level": "subcategory"
+            },
+            {
+              "name": "Téléphone Filaire",
+              "url": "https://spacenet.tn/208-telephone-filaire",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "SmartWatch",
+          "url": "https://spacenet.tn/148-smartwatch-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Montre Connectée",
+              "url": "https://spacenet.tn/149-montre-connectee-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bracelet Connectée",
+              "url": "https://spacenet.tn/664-bracelet-connectee-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Montre Connectée",
+              "url": "https://spacenet.tn/923-accessoires-montres-connectees",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Accessoires",
+          "url": "https://spacenet.tn/103-accessoire-telephonie-mobile-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Casque & Écouteurs",
+              "url": "https://spacenet.tn/328-casque-ecouteurs",
+              "level": "subcategory"
+            },
+            {
+              "name": "Power Bank",
+              "url": "https://spacenet.tn/141-power-bank",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chargeur Smartphone",
+              "url": "https://spacenet.tn/309-chargeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Câble Chargeur",
+              "url": "https://spacenet.tn/310-cable-chargeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Support Voiture",
+              "url": "https://spacenet.tn/639-support-voiture-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ring Light",
+              "url": "https://spacenet.tn/640-ring-light",
+              "level": "subcategory"
+            },
+            {
+              "name": "Stabilisateur Smartphone",
+              "url": "https://spacenet.tn/641-stabilisateur-smartphone-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Imprimante Photo",
+              "url": "https://spacenet.tn/642-imprimante-photo",
+              "level": "subcategory"
+            },
+            {
+              "name": "Étui & Coque",
+              "url": "https://spacenet.tn/333-etui-coque-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Film De Protection",
+              "url": "https://spacenet.tn/111-film-protection-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Divers Accessoires",
+              "url": "https://spacenet.tn/140-accessoires-telephonie",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Électroménager",
+      "url": "https://spacenet.tn/159-electromenager-tunisie",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Climatisation & Chauffage",
+          "url": "https://spacenet.tn/317-climatisation-chauffage",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Climatiseur",
+              "url": "https://spacenet.tn/160-climatiseur-tunisie-chaud-froid",
+              "level": "subcategory"
+            },
+            {
+              "name": "Rideau D’air",
+              "url": "https://spacenet.tn/1117-rideau-dair",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ventilateur",
+              "url": "https://spacenet.tn/318-ventilateur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chauffage",
+              "url": "https://spacenet.tn/237-chauffage-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chauffe Bain",
+              "url": "https://spacenet.tn/270-chauffe-bain",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chaudière",
+              "url": "https://spacenet.tn/615-chaudiere",
+              "level": "subcategory"
+            },
+            {
+              "name": "Climeur",
+              "url": "https://spacenet.tn/320-climeur-climatiseur-mobile-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Purificateur d'air",
+              "url": "https://spacenet.tn/489-purificateur-d-air",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Climatiseur",
+              "url": "https://spacenet.tn/606-accessoires-climatiseur",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Électroménager Cuisine",
+          "url": "https://spacenet.tn/180-electromenager-cuisine",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Réfrigérateur",
+              "url": "https://spacenet.tn/195-refrigerateur-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Mini Bar",
+              "url": "https://spacenet.tn/614-mini-bar",
+              "level": "subcategory"
+            },
+            {
+              "name": "Congélateur",
+              "url": "https://spacenet.tn/226-congelateur-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Cuisinière",
+              "url": "https://spacenet.tn/228-cuisiniere",
+              "level": "subcategory"
+            },
+            {
+              "name": "Four Encastrable",
+              "url": "https://spacenet.tn/925-four-encastrable",
+              "level": "subcategory"
+            },
+            {
+              "name": "Four Électrique",
+              "url": "https://spacenet.tn/927-four-electrique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Hotte",
+              "url": "https://spacenet.tn/230-hotte",
+              "level": "subcategory"
+            },
+            {
+              "name": "Plaque De Cuisson",
+              "url": "https://spacenet.tn/249-plaque-de-cuisson",
+              "level": "subcategory"
+            },
+            {
+              "name": "Micro onde",
+              "url": "https://spacenet.tn/190-micro-onde",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pack Électroménager",
+              "url": "https://spacenet.tn/659-pack-electromenager",
+              "level": "subcategory"
+            },
+            {
+              "name": "Fontaine Fraîche",
+              "url": "https://spacenet.tn/373-fontaine",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Électroménager Lavage",
+          "url": "https://spacenet.tn/187-elecrtro-lavage",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Lave Vaisselle",
+              "url": "https://spacenet.tn/193-lave-vaisselle-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Machine À Laver",
+              "url": "https://spacenet.tn/194-machine-a-laver-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sèche Linge",
+              "url": "https://spacenet.tn/275-seche-linge",
+              "level": "subcategory"
+            },
+            {
+              "name": "Défroisseur",
+              "url": "https://spacenet.tn/251-defroisseur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Fer À Repasser",
+              "url": "https://spacenet.tn/188-fer-a-repasser",
+              "level": "subcategory"
+            },
+            {
+              "name": "Table à Repasser",
+              "url": "https://spacenet.tn/637-table-a-repasser",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Nettoyeur",
+              "url": "https://spacenet.tn/778-accessoires-nettoyeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Nettoyeur",
+              "url": "https://spacenet.tn/1630-nettoyeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Aspirateur",
+              "url": "https://spacenet.tn/192-aspirateur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Machine À Coudre",
+              "url": "https://spacenet.tn/427-machine-a-coudre",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "appareil de cuisson",
+          "url": "https://spacenet.tn/810-appareil-de-cuisson",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Air Fryer",
+              "url": "https://spacenet.tn/818-air-fryer",
+              "level": "subcategory"
+            },
+            {
+              "name": "Friteuse",
+              "url": "https://spacenet.tn/819-friteuse",
+              "level": "subcategory"
+            },
+            {
+              "name": "Cuiseur",
+              "url": "https://spacenet.tn/811-cuiseur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Barbecue",
+              "url": "https://spacenet.tn/816-barbecue",
+              "level": "subcategory"
+            },
+            {
+              "name": "Appareil à Raclette",
+              "url": "https://spacenet.tn/817-appareil-a-raclette",
+              "level": "subcategory"
+            },
+            {
+              "name": "Crépiére",
+              "url": "https://spacenet.tn/815-crepiere ",
+              "level": "subcategory"
+            },
+            {
+              "name": "Cuiseur à Oeufs",
+              "url": "https://spacenet.tn/812-cuiseur-a-oeufs",
+              "level": "subcategory"
+            },
+            {
+              "name": "Machine à popCorn",
+              "url": "https://spacenet.tn/814-machine-a-pop-corn",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Café & Petit Déjeuner",
+          "url": "https://spacenet.tn/161-cafe-petit-dejeuner",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Panini & Gauffrier",
+              "url": "https://spacenet.tn/162-paninis-et-gauffre",
+              "level": "subcategory"
+            },
+            {
+              "name": "Machine À Café",
+              "url": "https://spacenet.tn/175-cafetieres",
+              "level": "subcategory"
+            },
+            {
+              "name": "Moulins À Café",
+              "url": "https://spacenet.tn/167-moulins-a-cafe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Presse Agrume",
+              "url": "https://spacenet.tn/170-presse-agrume",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bouilloire",
+              "url": "https://spacenet.tn/174-bouilloire",
+              "level": "subcategory"
+            },
+            {
+              "name": "Centrifugeuse",
+              "url": "https://spacenet.tn/176-centrifugeuse",
+              "level": "subcategory"
+            },
+            {
+              "name": "Grille-pain",
+              "url": "https://spacenet.tn/250-grille-pain",
+              "level": "subcategory"
+            },
+            {
+              "name": "Yaourtiére",
+              "url": "https://spacenet.tn/168-yaourtiere",
+              "level": "subcategory"
+            },
+            {
+              "name": "Capsule À Café",
+              "url": "https://spacenet.tn/322-capsule-a-cafe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Mousseur à Lait",
+              "url": "https://spacenet.tn/1080-mousseur-a-lait-tunisie",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Petit Electro Cuisine",
+          "url": "https://spacenet.tn/163-petit-electro-cuisine",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Mixeur",
+              "url": "https://spacenet.tn/166-mixeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Blender",
+              "url": "https://spacenet.tn/173-blender",
+              "level": "subcategory"
+            },
+            {
+              "name": "Robot Multifonction",
+              "url": "https://spacenet.tn/171-Robot-Multifonction",
+              "level": "subcategory"
+            },
+            {
+              "name": "Robot Pétrin",
+              "url": "https://spacenet.tn/298-robot-petrin-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Hachoir",
+              "url": "https://spacenet.tn/164-hachoir-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Batteur",
+              "url": "https://spacenet.tn/172-batteur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Machine à Pain",
+              "url": "https://spacenet.tn/618-machine-a-pain",
+              "level": "subcategory"
+            },
+            {
+              "name": "Balance Cuisine",
+              "url": "https://spacenet.tn/201-balance-cuisine",
+              "level": "subcategory"
+            },
+            {
+              "name": "Électroménager spécialisé",
+              "url": "https://spacenet.tn/520-electromenager-specialise",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Impression",
+      "url": "https://spacenet.tn/7-impression",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Imprimante",
+          "url": "https://spacenet.tn/8-imprimante-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Imprimante À Réservoir Intégré",
+              "url": "https://spacenet.tn/150-imprimante-a-reservoir-integre",
+              "level": "subcategory"
+            },
+            {
+              "name": "Imprimante & Multifonction Jet D'encre",
+              "url": "https://spacenet.tn/58-imprimante-multifonction-jet-d-encre",
+              "level": "subcategory"
+            },
+            {
+              "name": "Imprimante & Multifonction Laser",
+              "url": "https://spacenet.tn/92-imprimante-multifonction-laser",
+              "level": "subcategory"
+            },
+            {
+              "name": "Imprimante Matricielle",
+              "url": "https://spacenet.tn/131-imprimante-matricielle",
+              "level": "subcategory"
+            },
+            {
+              "name": "Imprimante Thermique",
+              "url": "https://spacenet.tn/285-imprimante-thermique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Imprimante HP",
+              "url": "https://spacenet.tn/901-imprimante-hp",
+              "level": "subcategory"
+            },
+            {
+              "name": "Imprimante Canon",
+              "url": "https://spacenet.tn/902-imprimante-canon",
+              "level": "subcategory"
+            },
+            {
+              "name": "Imprimante Epson",
+              "url": "https://spacenet.tn/900-imprimante-epson",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Imprimantes",
+              "url": "https://spacenet.tn/286-accessoires-imprimantes",
+              "level": "subcategory"
+            },
+            {
+              "name": "Presse à Chaud",
+              "url": "https://spacenet.tn/1079-presse-a-chaud",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Photocopieur & Traceur",
+          "url": "https://spacenet.tn/114-photocopieur-traceur",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Traceurs",
+              "url": "https://spacenet.tn/559-traceurs",
+              "level": "subcategory"
+            },
+            {
+              "name": "Photocopieurs A4",
+              "url": "https://spacenet.tn/316-photocopieurs-a4-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Photocopieurs A3",
+              "url": "https://spacenet.tn/319-photocopieurs-a3",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Photocopieurs",
+              "url": "https://spacenet.tn/118-accessoires-photocopieurs",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Consommable",
+          "url": "https://spacenet.tn/84-consommable",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Cartouche Imprimante",
+              "url": "https://spacenet.tn/94-cartouche-imprimante",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bouteille D'encre",
+              "url": "https://spacenet.tn/97-bouteille-d-encre",
+              "level": "subcategory"
+            },
+            {
+              "name": "Collecteur d'Encre",
+              "url": "https://spacenet.tn/1000-collecteur-d-encre",
+              "level": "subcategory"
+            },
+            {
+              "name": "Toner Imprimante",
+              "url": "https://spacenet.tn/109-toner",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ruban",
+              "url": "https://spacenet.tn/110-ruban",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tête d’impression",
+              "url": "https://spacenet.tn/1028-tete-dimpression",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tambour Imprimante",
+              "url": "https://spacenet.tn/1068-tambour-imprimante",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Scanner",
+          "url": "https://spacenet.tn/85-scanner",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Scanner À Plat",
+              "url": "https://spacenet.tn/98-scanner-a-plat",
+              "level": "subcategory"
+            },
+            {
+              "name": "Scanner À Défilement",
+              "url": "https://spacenet.tn/242-scanner-a-defilement",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "TV | Photo & Son",
+      "url": "https://spacenet.tn/6-image-son",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Téléviseur",
+          "url": "https://spacenet.tn/216-televiseur-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Tv Led",
+              "url": "https://spacenet.tn/217-tv-led-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Meuble TV",
+              "url": "https://spacenet.tn/283-meuble-tv",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Accessoires Téléviseurs",
+          "url": "https://spacenet.tn/768-accessoires-televiseurs",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Supports TV",
+              "url": "https://spacenet.tn/769-supports-tv",
+              "level": "subcategory"
+            },
+            {
+              "name": "Commande TV",
+              "url": "https://spacenet.tn/772-commande-tv",
+              "level": "subcategory"
+            },
+            {
+              "name": "Dongle TV",
+              "url": "https://spacenet.tn/770-dongle-tv",
+              "level": "subcategory"
+            },
+            {
+              "name": "Clavier TV",
+              "url": "https://spacenet.tn/775-clavier-tv",
+              "level": "subcategory"
+            },
+            {
+              "name": "Switch & Splitter HDMI",
+              "url": "https://spacenet.tn/1367-switch-splitter-hdmi",
+              "level": "subcategory"
+            },
+            {
+              "name": "Divers",
+              "url": "https://spacenet.tn/776-divers",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Récepteur & Abonnement",
+          "url": "https://spacenet.tn/231-recepteurs-numeriques",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Récepteur",
+              "url": "https://spacenet.tn/679-recepteur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Télécommande Récepteur",
+              "url": "https://spacenet.tn/1114-telecommande-recepteur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Box Android",
+              "url": "https://spacenet.tn/680-box-android",
+              "level": "subcategory"
+            },
+            {
+              "name": "Abonnement",
+              "url": "https://spacenet.tn/288-abonnement-iptv",
+              "level": "subcategory"
+            },
+            {
+              "name": "Abonnement Officiel Bein Sports",
+              "url": "https://spacenet.tn/771-abonnement-officiel-bein-sports",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pile & Chargeur",
+              "url": "https://spacenet.tn/315-piles-chargeurs",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires",
+              "url": "https://spacenet.tn/674-accessoires",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Appareil Photo",
+          "url": "https://spacenet.tn/107-appareil-photo",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Appareil Photo",
+              "url": "https://spacenet.tn/108-appareil-photo",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Appareil Photo",
+              "url": "https://spacenet.tn/245-accessoires-appareil-photo",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Projection",
+          "url": "https://spacenet.tn/55-projection",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Ecran Projection",
+              "url": "https://spacenet.tn/56-ecran-de-projection",
+              "level": "subcategory"
+            },
+            {
+              "name": "Vidéo Projecteur",
+              "url": "https://spacenet.tn/57-video-projecteur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Projection",
+              "url": "https://spacenet.tn/281-accessoires-projection",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Son Numérique",
+          "url": "https://spacenet.tn/29-son-numerique-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Haut Parleur",
+              "url": "https://spacenet.tn/30-haut-parleur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Radio & Réveil",
+              "url": "https://spacenet.tn/263-radio-reveil",
+              "level": "subcategory"
+            },
+            {
+              "name": "Barre de son",
+              "url": "https://spacenet.tn/557-barre-de-son",
+              "level": "subcategory"
+            },
+            {
+              "name": "Airpods",
+              "url": "https://spacenet.tn/666-earbuds-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Microphone",
+              "url": "https://spacenet.tn/647-microphone-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lecteur CD & DVD",
+              "url": "https://spacenet.tn/565-lecteur-cd-dvd",
+              "level": "subcategory"
+            },
+            {
+              "name": "Cable Audio",
+              "url": "https://spacenet.tn/643-cable-audio-tunisie",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Pile & Chargeur",
+          "url": "https://spacenet.tn/315-piles-chargeurs",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Piles",
+              "url": "https://spacenet.tn/428-pile",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chargeurs",
+              "url": "https://spacenet.tn/1508-chargeur-piles",
+              "level": "subcategory"
+            },
+            {
+              "name": "Torches",
+              "url": "https://spacenet.tn/560-lampe-torche",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sécurité & Réseaux",
+      "url": "https://spacenet.tn/31-securite-reseaux",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Onduleur",
+          "url": "https://spacenet.tn/32-onduleur",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Onduleur In-Line",
+              "url": "https://spacenet.tn/312-onduleur-in-one",
+              "level": "subcategory"
+            },
+            {
+              "name": "Onduleur On-Line",
+              "url": "https://spacenet.tn/313-onduleur-on-one",
+              "level": "subcategory"
+            },
+            {
+              "name": "Onduleur Off-Line",
+              "url": "https://spacenet.tn/323-onduleur-off",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Matériel De Sécurité",
+          "url": "https://spacenet.tn/120-materiel-de-securite",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Caméra De Surveillance",
+              "url": "https://spacenet.tn/122-camera-de-surveillance",
+              "level": "subcategory"
+            },
+            {
+              "name": "Enregistreur DVR / HVR / NVR",
+              "url": "https://spacenet.tn/271-enregistreur-dvr-hvr-nvr",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pack Caméras de Surveillance",
+              "url": "https://spacenet.tn/1228-pack-cameras-de-surveillance",
+              "level": "subcategory"
+            },
+            {
+              "name": "Système D'alarme",
+              "url": "https://spacenet.tn/121-systeme-d-alarme",
+              "level": "subcategory"
+            },
+            {
+              "name": "Interphone",
+              "url": "https://spacenet.tn/678-interphone",
+              "level": "subcategory"
+            },
+            {
+              "name": "Coffre Fort",
+              "url": "https://spacenet.tn/509-coffre-fort",
+              "level": "subcategory"
+            },
+            {
+              "name": "Divers de Sécurité",
+              "url": "https://spacenet.tn/124-divers-de-securite",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Réseaux",
+          "url": "https://spacenet.tn/38-reseaux",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Switch",
+              "url": "https://spacenet.tn/39-Switch",
+              "level": "subcategory"
+            },
+            {
+              "name": "Routeur",
+              "url": "https://spacenet.tn/681-routeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Point d'acces",
+              "url": "https://spacenet.tn/682-point-d-acces",
+              "level": "subcategory"
+            },
+            {
+              "name": "Repeteur Wifi",
+              "url": "https://spacenet.tn/683-repeteur-wi-fi",
+              "level": "subcategory"
+            },
+            {
+              "name": "Clé Wifi | Bluetooth",
+              "url": "https://spacenet.tn/72-cle-wifi-bluetooth",
+              "level": "subcategory"
+            },
+            {
+              "name": "Carte Réseau",
+              "url": "https://spacenet.tn/100-carte-reseau",
+              "level": "subcategory"
+            },
+            {
+              "name": "Offres Internet​",
+              "url": "https://spacenet.tn/1592-offres-internet",
+              "level": "subcategory"
+            },
+            {
+              "name": "4G Box | Clé 4G Ooredoo",
+              "url": "https://spacenet.tn/280-4g-box-cle-4g-ooredoo",
+              "level": "subcategory"
+            },
+            {
+              "name": "Coffrets et Armoires Réseau",
+              "url": "https://spacenet.tn/562-coffrets-et-armoires-reseau",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Armoire",
+              "url": "https://spacenet.tn/563-accessoires-armoire",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Réseaux",
+              "url": "https://spacenet.tn/54-accessoires-reseaux",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Câble & Adaptateur",
+          "url": "https://spacenet.tn/51-cables-adaptateurs",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Câble Réseau",
+              "url": "https://spacenet.tn/351-cable-reseau",
+              "level": "subcategory"
+            },
+            {
+              "name": "Cable USB",
+              "url": "https://spacenet.tn/355-cable-usb",
+              "level": "subcategory"
+            },
+            {
+              "name": "Cable VGA",
+              "url": "https://spacenet.tn/359-cable-vga",
+              "level": "subcategory"
+            },
+            {
+              "name": "Cable HDMI",
+              "url": "https://spacenet.tn/363-cable-hdmi",
+              "level": "subcategory"
+            },
+            {
+              "name": "Câble Alimentation",
+              "url": "https://spacenet.tn/371-cable-alimentation",
+              "level": "subcategory"
+            },
+            {
+              "name": "Câble Téléphone Fixe",
+              "url": "https://spacenet.tn/1364-cable-telephone-fixe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Adaptateur | Convertisseur",
+              "url": "https://spacenet.tn/372-adaptateurs-convertisseurs",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bureautique",
+      "url": "https://spacenet.tn/5-fourniture-bureautique-tunisie",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Matériel Point De Vente",
+          "url": "https://spacenet.tn/125-materiel-point-de-vente",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Caisse Enregistreuse",
+              "url": "https://spacenet.tn/126-caisse-enregistreuse",
+              "level": "subcategory"
+            },
+            {
+              "name": "Compteuse de Billets",
+              "url": "https://spacenet.tn/649-compteuse-de-billets-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tiroir Caisse",
+              "url": "https://spacenet.tn/648-tiroir-caisse-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Balance Électronique",
+              "url": "https://spacenet.tn/658-balance-electronique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Imprimante Point De Vente",
+              "url": "https://spacenet.tn/127-imprimante-point-de-vente",
+              "level": "subcategory"
+            },
+            {
+              "name": "Douchette",
+              "url": "https://spacenet.tn/129-douchette",
+              "level": "subcategory"
+            },
+            {
+              "name": "Etiqueteuse",
+              "url": "https://spacenet.tn/441-etiqueteuse",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pointeuse",
+              "url": "https://spacenet.tn/932-pointeuse",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Classement & Archivage",
+          "url": "https://spacenet.tn/264-classement-archivage",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Boîte d'archive",
+              "url": "https://spacenet.tn/519-boite-d-archive",
+              "level": "subcategory"
+            },
+            {
+              "name": "Classeur",
+              "url": "https://spacenet.tn/265-classeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Porte Revue",
+              "url": "https://spacenet.tn/1030-porte-revue",
+              "level": "subcategory"
+            },
+            {
+              "name": "Porte Documents",
+              "url": "https://spacenet.tn/329-porte-documents",
+              "level": "subcategory"
+            },
+            {
+              "name": "Garniture De Bureau",
+              "url": "https://spacenet.tn/1109-garniture-de-bureau",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chemise & Sous-Chemise",
+              "url": "https://spacenet.tn/266-chemise-sous-chemise",
+              "level": "subcategory"
+            },
+            {
+              "name": "Intercalaire",
+              "url": "https://spacenet.tn/1006-intercalaire",
+              "level": "subcategory"
+            },
+            {
+              "name": "Corbeille À Courrier",
+              "url": "https://spacenet.tn/331-corbeille-a-courrier",
+              "level": "subcategory"
+            },
+            {
+              "name": "Corbeille à papier",
+              "url": "https://spacenet.tn/267-corbeille",
+              "level": "subcategory"
+            },
+            {
+              "name": "Rangement",
+              "url": "https://spacenet.tn/503-rangement",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Cahier, Bloc & Feuille",
+          "url": "https://spacenet.tn/64-cahier-bloc-feuille",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Cahier & Bloc-Notes",
+              "url": "https://spacenet.tn/65-cahier-bloc-notes",
+              "level": "subcategory"
+            },
+            {
+              "name": "Post-It",
+              "url": "https://spacenet.tn/343-post-it",
+              "level": "subcategory"
+            },
+            {
+              "name": "Etiquette",
+              "url": "https://spacenet.tn/344-etiquette",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Papier",
+          "url": "https://spacenet.tn/346-papier",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Papier A4",
+              "url": "https://spacenet.tn/347-papier-a4",
+              "level": "subcategory"
+            },
+            {
+              "name": "Papier A3",
+              "url": "https://spacenet.tn/522-papier-a3",
+              "level": "subcategory"
+            },
+            {
+              "name": "Papier Listing",
+              "url": "https://spacenet.tn/765-papier-listing",
+              "level": "subcategory"
+            },
+            {
+              "name": "Papier Photo",
+              "url": "https://spacenet.tn/766-papier-photo",
+              "level": "subcategory"
+            },
+            {
+              "name": "Papier Thermique",
+              "url": "https://spacenet.tn/548-papier-thermique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Papier Couleur",
+              "url": "https://spacenet.tn/1369-papier-couleur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Enveloppe & Pochette",
+              "url": "https://spacenet.tn/500-enveloppe-pochette",
+              "level": "subcategory"
+            },
+            {
+              "name": "Page De Garde",
+              "url": "https://spacenet.tn/983-page-de-garde",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Tableaux",
+          "url": "https://spacenet.tn/269-tableaux",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Tableaux En Liège",
+              "url": "https://spacenet.tn/375-tableaux-en-liege",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tableaux Blancs",
+              "url": "https://spacenet.tn/376-tableaux-blancs",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tableaux Vitrine",
+              "url": "https://spacenet.tn/377-tableaux-vitrine",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Tableaux",
+              "url": "https://spacenet.tn/379-accessoires-tableaux",
+              "level": "subcategory"
+            },
+            {
+              "name": "Effaceur",
+              "url": "https://spacenet.tn/933-effaceur",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Fournitures",
+          "url": "https://spacenet.tn/66-fournitures",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Stylo",
+              "url": "https://spacenet.tn/67-stylo",
+              "level": "subcategory"
+            },
+            {
+              "name": "Feutre",
+              "url": "https://spacenet.tn/1007-feutre",
+              "level": "subcategory"
+            },
+            {
+              "name": "Marqueur",
+              "url": "https://spacenet.tn/367-marqueur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Crayon",
+              "url": "https://spacenet.tn/369-crayon",
+              "level": "subcategory"
+            },
+            {
+              "name": "Correction",
+              "url": "https://spacenet.tn/368-correction",
+              "level": "subcategory"
+            },
+            {
+              "name": "Surligneurs",
+              "url": "https://spacenet.tn/1108-surligneurs",
+              "level": "subcategory"
+            },
+            {
+              "name": "Calculatrice",
+              "url": "https://spacenet.tn/290-calculatrice",
+              "level": "subcategory"
+            },
+            {
+              "name": "Géométrie & Tracage",
+              "url": "https://spacenet.tn/672-geometrie-tracage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Compas",
+              "url": "https://spacenet.tn/671-compas",
+              "level": "subcategory"
+            },
+            {
+              "name": "Divers",
+              "url": "https://spacenet.tn/556-divers",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Cartable",
+          "url": "https://spacenet.tn/63-cartable",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Sac À Dos Scolaire",
+              "url": "https://spacenet.tn/235-sac-a-dos-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chariots",
+              "url": "https://spacenet.tn/1239-chariots",
+              "level": "subcategory"
+            },
+            {
+              "name": "Trousse",
+              "url": "https://spacenet.tn/233-trousse",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pannier",
+              "url": "https://spacenet.tn/90-pannier",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lunch Box",
+              "url": "https://spacenet.tn/924-lunch-box",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bouteille",
+              "url": "https://spacenet.tn/234-bouteille",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Adhésif, Agrafage & Découpe",
+          "url": "https://spacenet.tn/350-adhesif-agrafage-decoupe",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Destructeur",
+              "url": "https://spacenet.tn/551-destructeur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Plastifieuse",
+              "url": "https://spacenet.tn/501-plastifieuse",
+              "level": "subcategory"
+            },
+            {
+              "name": "Découpe",
+              "url": "https://spacenet.tn/352-decoupe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Perforateur",
+              "url": "https://spacenet.tn/354-perforateur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Rouleau Scotch",
+              "url": "https://spacenet.tn/357-rouleau-scotch",
+              "level": "subcategory"
+            },
+            {
+              "name": "Reliure & Spiral",
+              "url": "https://spacenet.tn/358-reliure-spiral",
+              "level": "subcategory"
+            },
+            {
+              "name": "Trombone, Pince & Élastique",
+              "url": "https://spacenet.tn/360-trombone-pince-elastique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Agrafeuse",
+              "url": "https://spacenet.tn/930-agrafeuse",
+              "level": "subcategory"
+            },
+            {
+              "name": "Colle",
+              "url": "https://spacenet.tn/504-colle",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Livres",
+          "url": "https://spacenet.tn/1052-livres",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Coran Livre",
+              "url": "https://spacenet.tn/1053-coran-livre",
+              "level": "subcategory"
+            },
+            {
+              "name": "Livre Islamique",
+              "url": "https://spacenet.tn/1054-livre-islamique",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sport & Loisir",
+      "url": "https://spacenet.tn/9-sport-loisir",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Sport",
+          "url": "https://spacenet.tn/238-sport-tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Fitness & Musculation",
+              "url": "https://spacenet.tn/239-fitness-musculation",
+              "level": "subcategory"
+            },
+            {
+              "name": "Vélo Elliptique",
+              "url": "https://spacenet.tn/619-velo-elliptique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tapis Roulant",
+              "url": "https://spacenet.tn/620-tapis-roulant",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires de Sport",
+              "url": "https://spacenet.tn/240-accessoires-de-sport",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ballons De Sport",
+              "url": "https://spacenet.tn/670-ballons-de-sport",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Bagageries",
+          "url": "https://spacenet.tn/507-bagageries",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Valises",
+              "url": "https://spacenet.tn/508-valises",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sac À Main",
+              "url": "https://spacenet.tn/591-sac-a-main",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sac à Dos",
+              "url": "https://spacenet.tn/609-sac-a-dos",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sac de Poitrine",
+              "url": "https://spacenet.tn/610-sac-de-poitrine",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sac de Sport",
+              "url": "https://spacenet.tn/611-sac-de-sport",
+              "level": "subcategory"
+            },
+            {
+              "name": "Portefeuilles",
+              "url": "https://spacenet.tn/592-portefeuilles",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires de Voyage",
+              "url": "https://spacenet.tn/1791-accessoires-de-voyage",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Accessoires Plage",
+          "url": "https://spacenet.tn/69-accessoires-plage",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Bateau & Kayak",
+              "url": "https://spacenet.tn/665-kayak-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bouées Gonflables",
+              "url": "https://spacenet.tn/660-bouees-et-matelas-gonflables",
+              "level": "subcategory"
+            },
+            {
+              "name": "Matelas Gonflables",
+              "url": "https://spacenet.tn/1730-matelas-gonflables ",
+              "level": "subcategory"
+            },
+            {
+              "name": "Matelas De Transat",
+              "url": "https://spacenet.tn/1758-matelas-de-transat",
+              "level": "subcategory"
+            },
+            {
+              "name": "Fouta & Sac de Plage",
+              "url": "https://spacenet.tn/1789-fouta-sac-de-plage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Table De Plage",
+              "url": "https://spacenet.tn/385-table-de-plage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chaise de Plage",
+              "url": "https://spacenet.tn/1206-chaise-de-plage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Parasol et Tente",
+              "url": "https://spacenet.tn/605-parasol-et-tente",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tabouret",
+              "url": "https://spacenet.tn/272-tabouret",
+              "level": "subcategory"
+            },
+            {
+              "name": "Glacière",
+              "url": "https://spacenet.tn/70-glacieres",
+              "level": "subcategory"
+            },
+            {
+              "name": "Jouet De Plage",
+              "url": "https://spacenet.tn/386-jouet-de-plage",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Bicyclette",
+          "url": "https://spacenet.tn/276-bicyclette_tunisie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Tricycle",
+              "url": "https://spacenet.tn/294-tricycle",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bicyclette Enfant",
+              "url": "https://spacenet.tn/295-bicyclette-enfant",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bicyclette VTT",
+              "url": "https://spacenet.tn/296-bicyclette-vtt",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bicyclettes BMX",
+              "url": "https://spacenet.tn/662-bicyclettes-bmx",
+              "level": "subcategory"
+            },
+            {
+              "name": "Vélo De Ville",
+              "url": "https://spacenet.tn/663-velo-de-ville",
+              "level": "subcategory"
+            },
+            {
+              "name": "Vélo Électrique",
+              "url": "https://spacenet.tn/929-velo-electrique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Trottinette",
+              "url": "https://spacenet.tn/596-trottinette",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires de Vélo",
+              "url": "https://spacenet.tn/564-accessoires-de-velo",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Voiture",
+          "url": "https://spacenet.tn/968-voiture",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Voiture Électrique",
+              "url": "https://spacenet.tn/943-voiture-electrique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pneumatique",
+              "url": "https://spacenet.tn/969-pneumatique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Borne De Recharge",
+              "url": "https://spacenet.tn/1031-borne-de-recharge",
+              "level": "subcategory"
+            },
+            {
+              "name": "Huiles Moteur",
+              "url": "https://spacenet.tn/1731-huiles-moteur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Auto",
+              "url": "https://spacenet.tn/291-accessoires-auto",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Mobilité Urbaine",
+          "url": "https://spacenet.tn/481-moto",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Moto",
+              "url": "https://spacenet.tn/481-moto",
+              "level": "subcategory"
+            },
+            {
+              "name": "Scooter à Essence",
+              "url": "https://spacenet.tn/528-scooter-a-essence",
+              "level": "subcategory"
+            },
+            {
+              "name": "Scooter Électrique",
+              "url": "https://spacenet.tn/808-scooter-electrique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Trottinette Électrique",
+              "url": "https://spacenet.tn/621-trottinette-electrique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Voiture Électrique",
+              "url": "https://spacenet.tn/943-voiture-electrique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Moto",
+              "url": "https://spacenet.tn/809-accessoires-moto",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Beauté & Santé",
+      "url": "https://spacenet.tn/197-beaute-sante",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Bien Être & Massage",
+          "url": "https://spacenet.tn/198-bien-etre-massage",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Sèche Cheveux",
+              "url": "https://spacenet.tn/624-seche-cheveux",
+              "level": "subcategory"
+            },
+            {
+              "name": "Fer à Boucler",
+              "url": "https://spacenet.tn/625-fer-a-boucler",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lisseur",
+              "url": "https://spacenet.tn/626-lisseur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Brosse soufflante",
+              "url": "https://spacenet.tn/627-brosse-soufflante",
+              "level": "subcategory"
+            },
+            {
+              "name": "Épilateur",
+              "url": "https://spacenet.tn/628-epilateur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tondeuses & Rasoirs",
+              "url": "https://spacenet.tn/632-tondeuses-rasoirs",
+              "level": "subcategory"
+            },
+            {
+              "name": "Appareil Massage",
+              "url": "https://spacenet.tn/200-appareil-massage-tunisie",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Montres",
+          "url": "https://spacenet.tn/434-montres",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Montres femme",
+              "url": "https://spacenet.tn/442-montres-femme",
+              "level": "subcategory"
+            },
+            {
+              "name": "Montres homme",
+              "url": "https://spacenet.tn/443-montres-homme",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Bracelets",
+          "url": "https://spacenet.tn/446-bracelets",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Bracelets femme",
+              "url": "https://spacenet.tn/447-bracelets-femme",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bracelets homme",
+              "url": "https://spacenet.tn/448-bracelets-homme",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Maquillage",
+          "url": "https://spacenet.tn/450-maquillage",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Lèvres",
+              "url": "https://spacenet.tn/451-levres",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ongles",
+              "url": "https://spacenet.tn/452-ongles",
+              "level": "subcategory"
+            },
+            {
+              "name": "Fard à joues",
+              "url": "https://spacenet.tn/453-fard-a-joues",
+              "level": "subcategory"
+            },
+            {
+              "name": "Teint",
+              "url": "https://spacenet.tn/454-teint",
+              "level": "subcategory"
+            },
+            {
+              "name": "Palette",
+              "url": "https://spacenet.tn/1004-palette",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sourcils",
+              "url": "https://spacenet.tn/1003-sourcils",
+              "level": "subcategory"
+            },
+            {
+              "name": "Yeux",
+              "url": "https://spacenet.tn/455-yeux",
+              "level": "subcategory"
+            },
+            {
+              "name": "Coffret Maquillage",
+              "url": "https://spacenet.tn/467-pack-beaute",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pinceaux",
+              "url": "https://spacenet.tn/1070-pinceaux",
+              "level": "subcategory"
+            },
+            {
+              "name": "Trousse de Maquillage",
+              "url": "https://spacenet.tn/1008-trousse-de-maquillage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Organiseur à Maquillage",
+              "url": "https://spacenet.tn/1707-organiseur-a-maquillage",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Soins",
+          "url": "https://spacenet.tn/463-soins",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Soin visage",
+              "url": "https://spacenet.tn/464-soin-visage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Soin cheveux",
+              "url": "https://spacenet.tn/465-soin-cheveux",
+              "level": "subcategory"
+            },
+            {
+              "name": "Soin corps",
+              "url": "https://spacenet.tn/466-soin-corps",
+              "level": "subcategory"
+            },
+            {
+              "name": "Soin Pieds",
+              "url": "https://spacenet.tn/1541-soin-pieds",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pack soin",
+              "url": "https://spacenet.tn/516-pack-soin",
+              "level": "subcategory"
+            },
+            {
+              "name": "Protection solaire",
+              "url": "https://spacenet.tn/552-protection-solaire",
+              "level": "subcategory"
+            },
+            {
+              "name": "Soin dentaire",
+              "url": "https://spacenet.tn/617-soin-dentaire",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Santé",
+          "url": "https://spacenet.tn/438-sante",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Pèse personne",
+              "url": "https://spacenet.tn/468-pese-personne",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bavettes",
+              "url": "https://spacenet.tn/473-bavettes",
+              "level": "subcategory"
+            },
+            {
+              "name": "Désinfectant",
+              "url": "https://spacenet.tn/474-desinfectant",
+              "level": "subcategory"
+            },
+            {
+              "name": "Équipement médical",
+              "url": "https://spacenet.tn/521-equipement-medical",
+              "level": "subcategory"
+            },
+            {
+              "name": "Compléments Alimentaires",
+              "url": "https://spacenet.tn/604-complements-alimentaires",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Parfums",
+          "url": "https://spacenet.tn/484-parfums",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Parfums Hommes",
+              "url": "https://spacenet.tn/485-parfums-hommes",
+              "level": "subcategory"
+            },
+            {
+              "name": "Parfums Femmes",
+              "url": "https://spacenet.tn/486-parfums-femmes",
+              "level": "subcategory"
+            },
+            {
+              "name": "Parfums enfants",
+              "url": "https://spacenet.tn/1204-parfums-enfants",
+              "level": "subcategory"
+            },
+            {
+              "name": "Coffrets",
+              "url": "https://spacenet.tn/487-coffrets",
+              "level": "subcategory"
+            },
+            {
+              "name": "Déodorant",
+              "url": "https://spacenet.tn/616-deodorant",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Fleurs",
+          "url": "https://spacenet.tn/537-fleurs",
+          "level": "low",
+          "subcategories": []
+        },
+        {
+          "name": "Accessoires Pour Femme",
+          "url": "https://spacenet.tn/1729-accessoires-pour-femme",
+          "level": "low",
+          "subcategories": []
+        }
+      ]
+    },
+    {
+      "name": "Meuble",
+      "url": "https://spacenet.tn/11-meuble-de-jardin-maison",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Meuble De Bureau",
+          "url": "https://spacenet.tn/132-meuble-de-bureau",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Bureau Ordinateur",
+              "url": "https://spacenet.tn/134-bureau",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chaise De Bureau",
+              "url": "https://spacenet.tn/133-chaise",
+              "level": "subcategory"
+            },
+            {
+              "name": "Table de réunion",
+              "url": "https://spacenet.tn/532-table-de-reunion",
+              "level": "subcategory"
+            },
+            {
+              "name": "Armoire",
+              "url": "https://spacenet.tn/136-armoire",
+              "level": "subcategory"
+            },
+            {
+              "name": "Porte Manteau",
+              "url": "https://spacenet.tn/135-porte-manteau",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Meuble De Jardin",
+          "url": "https://spacenet.tn/138-meuble-de-jardin",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Salon De Jardin",
+              "url": "https://spacenet.tn/212-salon-de-jardin-pas-cher-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Table De Jardin",
+              "url": "https://spacenet.tn/139-table",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chaise De Jardin",
+              "url": "https://spacenet.tn/268-chaise-de-jardin",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Meuble Maison",
+          "url": "https://spacenet.tn/151-meuble-maison",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Meuble Cuisine",
+              "url": "https://spacenet.tn/903-meuble-cuisine",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chambre Enfant",
+              "url": "https://spacenet.tn/158-chambre-pour-enfant",
+              "level": "subcategory"
+            },
+            {
+              "name": "Matelas & Oreillers",
+              "url": "https://spacenet.tn/558-matelas-oreillers",
+              "level": "subcategory"
+            },
+            {
+              "name": "Table de cuisine",
+              "url": "https://spacenet.tn/430-table-cuisine-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chaise",
+              "url": "https://spacenet.tn/828-chaise",
+              "level": "subcategory"
+            },
+            {
+              "name": "Meuble D'entrée",
+              "url": "https://spacenet.tn/284-meuble-d-entree",
+              "level": "subcategory"
+            },
+            {
+              "name": "Porte Chaussures",
+              "url": "https://spacenet.tn/152-porte-chaussures",
+              "level": "subcategory"
+            },
+            {
+              "name": "Argentières",
+              "url": "https://spacenet.tn/780-argentieres",
+              "level": "subcategory"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Maison, Jardin & Brico",
+      "url": "https://spacenet.tn/181-maison-brico",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Jardin et plein air",
+          "url": "https://spacenet.tn/529-jardinage",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Tondeuse",
+              "url": "https://spacenet.tn/530-tondeuse",
+              "level": "subcategory"
+            },
+            {
+              "name": "Outils de jardinage",
+              "url": "https://spacenet.tn/1368-outils-de-jardinage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Arrosage",
+              "url": "https://spacenet.tn/1124-arrosage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Piscine",
+              "url": "https://spacenet.tn/654-piscine-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Piscine gonflable",
+              "url": "https://spacenet.tn/656-piscine-gonflable",
+              "level": "subcategory"
+            },
+            {
+              "name": "Spa et Jacuzzi Gonflable",
+              "url": "https://spacenet.tn/1121-spa-et-jacuzzi-gonflable",
+              "level": "subcategory"
+            },
+            {
+              "name": "Entretien Piscine",
+              "url": "https://spacenet.tn/646-entretien-piscine",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires Piscine",
+              "url": "https://spacenet.tn/906-accessoires-piscine",
+              "level": "subcategory"
+            },
+            {
+              "name": "Eclairage Extérieur",
+              "url": "https://spacenet.tn/1123-eclairage-exterieur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Galet de jardin",
+              "url": "https://spacenet.tn/1787-galet-de-jardin",
+              "level": "subcategory"
+            },
+            {
+              "name": "Salon jardin",
+              "url": "https://spacenet.tn/1118-salon-jardin-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Poufs et Coussins",
+              "url": "https://spacenet.tn/1788-poufs-et-coussins",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chaise jardin",
+              "url": "https://spacenet.tn/1120-chaise-jardin",
+              "level": "subcategory"
+            },
+            {
+              "name": "Table jardin",
+              "url": "https://spacenet.tn/1119-table-jardin",
+              "level": "subcategory"
+            },
+            {
+              "name": "Parasols",
+              "url": "https://spacenet.tn/232-parasols",
+              "level": "subcategory"
+            },
+            {
+              "name": "Pot de Fleur",
+              "url": "https://spacenet.tn/302-decoration-jardin",
+              "level": "subcategory"
+            },
+            {
+              "name": "Balançoire",
+              "url": "https://spacenet.tn/607-balancoire",
+              "level": "subcategory"
+            },
+            {
+              "name": "Jeux de Plein Air​",
+              "url": "https://spacenet.tn/1242-jeux-de-plein-air",
+              "level": "subcategory"
+            },
+            {
+              "name": "Hamac",
+              "url": "https://spacenet.tn/608-hamac",
+              "level": "subcategory"
+            },
+            {
+              "name": "Kill Insect",
+              "url": "https://spacenet.tn/418-kill-insect",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Entretien & Hygiénique",
+          "url": "https://spacenet.tn/424-entretien-hygienique",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Papier Hygiénique",
+              "url": "https://spacenet.tn/425-papier-hygienique",
+              "level": "subcategory"
+            },
+            {
+              "name": "Produit Ménager",
+              "url": "https://spacenet.tn/426-produit-menager",
+              "level": "subcategory"
+            },
+            {
+              "name": "Produits d'Hygiène",
+              "url": "https://spacenet.tn/692-produits-d-hygiene",
+              "level": "subcategory"
+            },
+            {
+              "name": "Matériel de Nettoyage",
+              "url": "https://spacenet.tn/645-materiel-de-nettoyage-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Parfums d'Intérieur",
+              "url": "https://spacenet.tn/745-parfums-d-interieur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chariot de ménage",
+              "url": "https://spacenet.tn/549-chariot-de-menage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Cuisson, Conservation & Emballage",
+              "url": "https://spacenet.tn/593-cuisson-conservation-emballage",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Vaisselle",
+          "url": "https://spacenet.tn/253-vaisselle",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Batterie de Cuisine",
+              "url": "https://spacenet.tn/492-casseroles-poeles-cocottes",
+              "level": "subcategory"
+            },
+            {
+              "name": "Service à table",
+              "url": "https://spacenet.tn/490-service-a-table",
+              "level": "subcategory"
+            },
+            {
+              "name": "Plats à four",
+              "url": "https://spacenet.tn/493-plats-a-four",
+              "level": "subcategory"
+            },
+            {
+              "name": "Service à café",
+              "url": "https://spacenet.tn/491-service-a-cafe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Service des boissons",
+              "url": "https://spacenet.tn/494-service-des-boissons",
+              "level": "subcategory"
+            },
+            {
+              "name": "Coupes à Glace",
+              "url": "https://spacenet.tn/1732-coupes-a-glace",
+              "level": "subcategory"
+            },
+            {
+              "name": "Plateaux",
+              "url": "https://spacenet.tn/1636-plateaux",
+              "level": "subcategory"
+            },
+            {
+              "name": "Ménagère",
+              "url": "https://spacenet.tn/578-menagere",
+              "level": "subcategory"
+            },
+            {
+              "name": "Boîte de Conservation",
+              "url": "https://spacenet.tn/518-boite-de-conservation",
+              "level": "subcategory"
+            },
+            {
+              "name": "Thermos",
+              "url": "https://spacenet.tn/779-thermos",
+              "level": "subcategory"
+            },
+            {
+              "name": "Rangement Cuisine",
+              "url": "https://spacenet.tn/1635-rangement-cuisine",
+              "level": "subcategory"
+            },
+            {
+              "name": "Divers",
+              "url": "https://spacenet.tn/416-divers",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Plombier & Sanitaire",
+          "url": "https://spacenet.tn/629-plombier-sanitaire",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Robinetterie",
+              "url": "https://spacenet.tn/630-robinetterie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Évier",
+              "url": "https://spacenet.tn/631-evier",
+              "level": "subcategory"
+            },
+            {
+              "name": "Filtration de l'eau",
+              "url": "https://spacenet.tn/892-filtration-de-l-eau",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Animalerie",
+          "url": "https://spacenet.tn/524-animalerie",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Nourriture",
+              "url": "https://spacenet.tn/525-nourriture",
+              "level": "subcategory"
+            },
+            {
+              "name": "Hygiéne",
+              "url": "https://spacenet.tn/526-hygiene",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires",
+              "url": "https://spacenet.tn/527-accessoires",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Lumière & Éclairage",
+          "url": "https://spacenet.tn/419-lumiere-eclairage",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Lustres",
+              "url": "https://spacenet.tn/622-lustres",
+              "level": "subcategory"
+            },
+            {
+              "name": "Projecteur Led",
+              "url": "https://spacenet.tn/421-projecteur-led",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lampe Led",
+              "url": "https://spacenet.tn/420-lampe-led",
+              "level": "subcategory"
+            },
+            {
+              "name": "Eclairage de plafond",
+              "url": "https://spacenet.tn/534-eclairage-de-plafond",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lampe Torche",
+              "url": "https://spacenet.tn/560-lampe-torche",
+              "level": "subcategory"
+            },
+            {
+              "name": "Divers",
+              "url": "https://spacenet.tn/535-divers",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Équipements et Matériels",
+          "url": "https://spacenet.tn/1702-equipements-et-materiels",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Équipements de Chantier",
+              "url": "https://spacenet.tn/1704-equipements-de-chantier",
+              "level": "subcategory"
+            },
+            {
+              "name": "Outillages Mécanicien",
+              "url": "https://spacenet.tn/1703-outillages-mecanicien",
+              "level": "subcategory"
+            },
+            {
+              "name": "Source d'énergie",
+              "url": "https://spacenet.tn/1705-source-d-energie",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Décoration",
+          "url": "https://spacenet.tn/594-decoration",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Accessoires Salle De Bain",
+              "url": "https://spacenet.tn/595-accessoires-salle-de-bain",
+              "level": "subcategory"
+            },
+            {
+              "name": "Peinture",
+              "url": "https://spacenet.tn/612-peinture",
+              "level": "subcategory"
+            },
+            {
+              "name": "Décoration Maison",
+              "url": "https://spacenet.tn/896-decoration-maison-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Revêtement & Décoration Murale",
+              "url": "https://spacenet.tn/1725-revetement-decoration-murale",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Rangement Maison",
+          "url": "https://spacenet.tn/415-rangement",
+          "level": "low",
+          "subcategories": []
+        }
+      ]
+    },
+    {
+      "name": "Bébé",
+      "url": "https://spacenet.tn/846-bebe",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Eveil",
+          "url": "https://spacenet.tn/848-eveil",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Parc lit",
+              "url": "https://spacenet.tn/868-parc-lit",
+              "level": "subcategory"
+            },
+            {
+              "name": "Trotteur",
+              "url": "https://spacenet.tn/870-trotteur",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tapis d'eveil",
+              "url": "https://spacenet.tn/871-tapis-d-eveil",
+              "level": "subcategory"
+            },
+            {
+              "name": "Transats-balancelles",
+              "url": "https://spacenet.tn/872-transats-balancelles",
+              "level": "subcategory"
+            },
+            {
+              "name": "Berceau",
+              "url": "https://spacenet.tn/869-berceau",
+              "level": "subcategory"
+            },
+            {
+              "name": "Babyphone",
+              "url": "https://spacenet.tn/884-babyphone",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Hygiene & bain",
+          "url": "https://spacenet.tn/850-hygiene-bain",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Baignoire",
+              "url": "https://spacenet.tn/875-baignoire",
+              "level": "subcategory"
+            },
+            {
+              "name": "thermometre de bain",
+              "url": "https://spacenet.tn/878-thermometre-de-bain",
+              "level": "subcategory"
+            },
+            {
+              "name": "Soins bébé",
+              "url": "https://spacenet.tn/874-soins-bebe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Table à langer",
+              "url": "https://spacenet.tn/877-table-a-langer",
+              "level": "subcategory"
+            },
+            {
+              "name": "Couches Bébé",
+              "url": "https://spacenet.tn/1069-couches-bebe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lingette",
+              "url": "https://spacenet.tn/876-lingette",
+              "level": "subcategory"
+            },
+            {
+              "name": "Toilette",
+              "url": "https://spacenet.tn/883-toilette",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Promenade",
+          "url": "https://spacenet.tn/849-promenade",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Poussette bébé",
+              "url": "https://spacenet.tn/858-poussette-bebe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Siege auto",
+              "url": "https://spacenet.tn/859-siege-auto",
+              "level": "subcategory"
+            },
+            {
+              "name": "Landau bébé",
+              "url": "https://spacenet.tn/860-landau-bebe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Porte bébé",
+              "url": "https://spacenet.tn/879-porte-bebe",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sac maman",
+              "url": "https://spacenet.tn/861-sac-maman",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Allaitement repas",
+          "url": "https://spacenet.tn/847-allaitement-repas",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Chaise haute",
+              "url": "https://spacenet.tn/852-chaise-haute",
+              "level": "subcategory"
+            },
+            {
+              "name": "Biberon",
+              "url": "https://spacenet.tn/853-biberon",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sucette",
+              "url": "https://spacenet.tn/857-sucette",
+              "level": "subcategory"
+            },
+            {
+              "name": "Sterilisateur biberon",
+              "url": "https://spacenet.tn/854-sterilisateur-biberon",
+              "level": "subcategory"
+            },
+            {
+              "name": "Chauffe biberon",
+              "url": "https://spacenet.tn/855-chauffe-biberon",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tire lait",
+              "url": "https://spacenet.tn/856-tire-lait",
+              "level": "subcategory"
+            },
+            {
+              "name": "Allaitement",
+              "url": "https://spacenet.tn/867-allaitement",
+              "level": "subcategory"
+            },
+            {
+              "name": "Accessoires repas",
+              "url": "https://spacenet.tn/882-accessoires-repas",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Protection Solaire Bébé et Enfant",
+          "url": "https://spacenet.tn/1203-protection-solaire-bebe-et-enfant",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Écrans solaires bébé et enfants",
+              "url": "https://spacenet.tn/1205-ecrans-solaires-bebe-et-enfants",
+              "level": "subcategory"
+            },
+            {
+              "name": "Lunettes de Soleil",
+              "url": "https://spacenet.tn/1202-lunettes-de-soleil",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Coffrets trousseaux",
+          "url": "https://spacenet.tn/873-coffrets-trousseaux",
+          "level": "low",
+          "subcategories": []
+        },
+        {
+          "name": "Jouet",
+          "url": "https://spacenet.tn/851-jouet",
+          "level": "low",
+          "subcategories": []
+        }
+      ]
+    },
+    {
+      "name": "Cadeau",
+      "url": "https://spacenet.tn/685-cadeau",
+      "level": "top",
+      "low_level_categories": [
+        {
+          "name": "Idée cadeau homme",
+          "url": "https://spacenet.tn/686-idee-cadeau-homme",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Montre Homme",
+              "url": "https://spacenet.tn/443-montres-homme ",
+              "level": "subcategory"
+            },
+            {
+              "name": "Smartwatch",
+              "url": "https://spacenet.tn/786-smartwatch",
+              "level": "subcategory"
+            },
+            {
+              "name": "Parfum Homme",
+              "url": "https://spacenet.tn/787-parfum-homme",
+              "level": "subcategory"
+            },
+            {
+              "name": "Airpods",
+              "url": "https://spacenet.tn/788-airpods",
+              "level": "subcategory"
+            },
+            {
+              "name": "Soin Pour Homme",
+              "url": "https://spacenet.tn/789-soin-pour-homme",
+              "level": "subcategory"
+            },
+            {
+              "name": "Coffret Cadeau Homme",
+              "url": "https://spacenet.tn/806-coffret-cadeau-homme",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Idée Cadeau Femme",
+          "url": "https://spacenet.tn/687-idee-cadeau-femme",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Montre Femme",
+              "url": "https://spacenet.tn/442-montres-femme",
+              "level": "subcategory"
+            },
+            {
+              "name": "SmartWatch Femme",
+              "url": "https://spacenet.tn/791-smartwatch-femme",
+              "level": "subcategory"
+            },
+            {
+              "name": "Airpods Pour Femme",
+              "url": "https://spacenet.tn/792-airpods-pour-femme",
+              "level": "subcategory"
+            },
+            {
+              "name": "Parfum Femme",
+              "url": "https://spacenet.tn/793-parfum-femme",
+              "level": "subcategory"
+            },
+            {
+              "name": "Soin Pour Femme",
+              "url": "https://spacenet.tn/794-soin-pour-femme",
+              "level": "subcategory"
+            },
+            {
+              "name": "Maquillage",
+              "url": "https://spacenet.tn/450-maquillage",
+              "level": "subcategory"
+            },
+            {
+              "name": "Appareil Coiffure Professionnel",
+              "url": "https://spacenet.tn/799-appareil-coiffure-professionnel",
+              "level": "subcategory"
+            },
+            {
+              "name": "Coffret Cadeau Femme",
+              "url": "https://spacenet.tn/805-coffret-cadeau-femme",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Idée Cadeau Entreprise",
+          "url": "https://spacenet.tn/688-idee-cadeau-entreprise",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "MacBook & Ordinateurs Apple",
+              "url": "https://spacenet.tn/213-pc-apple-macbook-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "iPhone & Smartphones",
+              "url": "https://spacenet.tn/13-smartphone-mobile-tunisie",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tablettes Tactiles",
+              "url": "https://spacenet.tn/1547-tablettes-tactiles",
+              "level": "subcategory"
+            },
+            {
+              "name": "Casques Audio & Sans Fil",
+              "url": "https://spacenet.tn/561-casque",
+              "level": "subcategory"
+            },
+            {
+              "name": "Power Banks & Batteries Externes",
+              "url": "https://spacenet.tn/141-power-bank",
+              "level": "subcategory"
+            },
+            {
+              "name": "Bagagerie & Mobilité",
+              "url": "https://spacenet.tn/507-bagageries",
+              "level": "subcategory"
+            },
+            {
+              "name": "Notebooks & carnets",
+              "url": "https://spacenet.tn/803-bloc-notes",
+              "level": "subcategory"
+            },
+            {
+              "name": "Stylos & écriture",
+              "url": "https://spacenet.tn/67-stylo",
+              "level": "subcategory"
+            },
+            {
+              "name": "Mugs & Thermos personnalisés",
+              "url": "https://spacenet.tn/801-thermos-personnalises",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Idée Cadeau Enfant",
+          "url": "https://spacenet.tn/689-idee-cadeau-enfant",
+          "level": "low",
+          "subcategories": [
+            {
+              "name": "Trottinette Enfant",
+              "url": "https://spacenet.tn/1543-trottinette-enfant",
+              "level": "subcategory"
+            },
+            {
+              "name": "Tablette Enfant",
+              "url": "https://spacenet.tn/1542-tablette-enfant",
+              "level": "subcategory"
+            },
+            {
+              "name": "Montre Enfant",
+              "url": "https://spacenet.tn/1486-montre-connectee-enfant",
+              "level": "subcategory"
+            },
+            {
+              "name": "Parfum Enfant",
+              "url": "https://spacenet.tn/1204-parfums-enfants",
+              "level": "subcategory"
+            },
+            {
+              "name": "Des Jouets",
+              "url": "https://spacenet.tn/243-jouet",
+              "level": "subcategory"
+            },
+            {
+              "name": "Consoles",
+              "url": "https://spacenet.tn/800-consoles",
+              "level": "subcategory"
+            }
+          ]
+        },
+        {
+          "name": "Bouquet de Fleurs",
+          "url": "https://spacenet.tn/798-bouquet-de-fleurs",
+          "level": "low",
+          "subcategories": []
+        },
+        {
+          "name": "Coffrets Maquillages",
+          "url": "https://spacenet.tn/1074-coffrets-maquillages",
+          "level": "low",
+          "subcategories": []
+        },
+        {
+          "name": "Articles pour Événements et Fêtes",
+          "url": "https://spacenet.tn/579-articles-pour-evenements-et-fetes",
+          "level": "low",
+          "subcategories": []
+        }
+      ]
+    }
+  ],
+  "stats": {
+    "top_level": 14,
+    "low_level": 90,
+    "subcategory": 531,
+    "total_urls": 635
+  },
+  "site": "spacenet",
+  "shop": "spacenet",
+  "base_url": "https://spacenet.tn",
+  "extracted_at": "2026-06-30T22:23:04.255965",
+  "date": "2026-06-30_22-23-04"
+}

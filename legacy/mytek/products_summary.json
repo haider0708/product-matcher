@@ -1,0 +1,25 @@
+{
+  "site": "mytek",
+  "shop": "mytek",
+  "scraped_at": "2026-06-30T22:30:02.967873",
+  "duration_seconds": 416.0258049964905,
+  "total_products": 21409,
+  "status": "ok",
+  "scrape_stats": {
+    "site": "mytek",
+    "start_time": "2026-06-30T22:22:49.254515",
+    "end_time": "",
+    "duration_seconds": 0,
+    "total_categories": 856,
+    "categories_scraped": 856,
+    "categories_skipped": 0,
+    "categories_failed": 0,
+    "total_products": 21409,
+    "total_pages": 1086,
+    "retries_total": 47,
+    "workers_used": 16,
+    "errors": [],
+    "skipped": []
+  },
+  "failed_categories": []
+}

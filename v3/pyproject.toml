@@ -1,0 +1,76 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "product-matcher-v3"
+version = "3.1.0"
+description = "Exhaustive-recall cross-shop retail product matcher: GPU embeddings + faiss, cross-encoder reranker, LightGBM classifier, tiered LLM adjudication, human review UI."
+requires-python = ">=3.11"
+# Everything below is mandatory - the pipeline hard-fails if any component is missing.
+dependencies = [
+    "typer~=0.15",
+    "rich~=13.9",
+    "pydantic~=2.10",
+    "PyYAML~=6.0",
+    "ijson~=3.3",
+    "rapidfuzz~=3.10",
+    "numpy>=1.26,<3",
+    "httpx~=0.28",
+    "orjson~=3.10",
+    "fastapi~=0.115",
+    "uvicorn~=0.34",
+    "sentence-transformers>=3.3,<6",
+    "bm25s~=0.2",
+    "scikit-learn>=1.4,<2",
+    "faiss-cpu>=1.14.2",
+    "polars>=1.9,<2",
+    "duckdb>=1.1,<2",
+    "pyarrow>=17",
+    "lightgbm>=4.5,<5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest~=8.3",
+    "pytest-cov>=5",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pre-commit>=4",
+]
+
+[project.scripts]
+matcher = "matcher.cli:app"
+
+[tool.setuptools.packages.find]
+include = ["matcher*"]
+
+[tool.setuptools.package-data]
+matcher = ["review/static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4"]
+ignore = [
+    "E501",   # line length handled pragmatically
+    "SIM108", # ternary is not always clearer
+    "B023",   # loop-variable closures reviewed manually
+    "B905",   # zip strict= noise; lengths are guaranteed at call sites
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["matcher"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = false
+no_implicit_optional = false
+files = ["matcher"]

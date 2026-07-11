@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "product-matcher"
+version = "0.1.0"
+description = "Local product matching, review, and labeling platform for three-shop ecommerce data."
+requires-python = ">=3.10"
+dependencies = [
+    "openai>=1.0.0",
+    "sentence-transformers",
+    "numpy",
+    "scikit-learn",
+]
+
+[project.optional-dependencies]
+ai = ["openai>=1.0.0"]
+embeddings = ["sentence-transformers", "numpy", "scikit-learn"]
+all = ["openai>=1.0.0", "sentence-transformers", "numpy", "scikit-learn"]
+
+[project.scripts]
+product-matcher = "product_matcher.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["product_matcher*"]

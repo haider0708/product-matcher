@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matcher v3 — Review</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel2: #1e2230; --border: #2a2f3e;
+    --text: #e6e9f0; --dim: #8b93a7; --accent: #5b9cff; --green: #34c98e;
+    --red: #ef5f74; --amber: #f0b429; --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { display: flex; align-items: center; gap: 20px; padding: 12px 20px;
+           background: var(--panel); border-bottom: 1px solid var(--border);
+           position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 16px; margin: 0; }
+  nav { display: flex; gap: 6px; }
+  nav button { background: none; border: 1px solid transparent; color: var(--dim);
+               padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  nav button.active { color: var(--text); background: var(--panel2); border-color: var(--border); }
+  #progress { margin-left: auto; color: var(--dim); font-size: 13px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px 20px 80px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
+  select, input[type=text] { background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
+  .pill { padding: 2px 9px; border-radius: 999px; font-size: 12px; background: var(--panel2);
+          border: 1px solid var(--border); color: var(--dim); }
+  .pill.red { color: var(--red); border-color: var(--red); }
+  .pill.green { color: var(--green); border-color: var(--green); }
+  .pill.amber { color: var(--amber); border-color: var(--amber); }
+  .pair { background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+          margin-bottom: 14px; overflow: hidden; }
+  .pair.labeled { opacity: 0.55; }
+  .pair-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+               padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--panel2); }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  .card { padding: 12px 14px; }
+  .card + .card { border-left: 1px solid var(--border); }
+  .card .shop { color: var(--accent); font-size: 12px; text-transform: uppercase;
+                letter-spacing: 0.05em; }
+  .card .title { font-weight: 600; margin: 4px 0; }
+  .card .title a { color: var(--text); text-decoration: none; }
+  .card .title a:hover { color: var(--accent); }
+  .meta { color: var(--dim); font-size: 12.5px; }
+  .meta b { color: var(--text); font-weight: 600; }
+  .attrs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .actions { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
+  .actions button { border: none; border-radius: 8px; padding: 7px 16px; cursor: pointer;
+                    font-weight: 600; font-size: 13px; color: #0d1117; }
+  .btn-match { background: var(--green); }
+  .btn-reject { background: var(--red); }
+  .btn-family { background: var(--purple); }
+  .btn-skip { background: var(--panel2); color: var(--dim); border: 1px solid var(--border) !important; }
+  .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 18px 0; }
+  .pager button { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+                  border-radius: 8px; padding: 6px 16px; cursor: pointer; }
+  .pager button:disabled { opacity: 0.4; cursor: default; }
+  table { width: 100%; border-collapse: collapse; background: var(--panel);
+          border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  th { background: var(--panel2); color: var(--dim); font-weight: 600; }
+  tr:hover td { background: var(--panel2); }
+  .clickable { cursor: pointer; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+               gap: 12px; margin-bottom: 20px; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .stat .value { font-size: 22px; font-weight: 700; }
+  .stat .label { color: var(--dim); font-size: 12.5px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex;
+              align-items: center; justify-content: center; z-index: 50; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+           max-width: 860px; width: 92%; max-height: 84vh; overflow: auto; padding: 18px; }
+  .modal h3 { margin-top: 0; }
+  .danger { background: var(--red); color: #0d1117; border: none; border-radius: 8px;
+            padding: 7px 16px; cursor: pointer; font-weight: 600; }
+  .hint { color: var(--dim); font-size: 12px; margin: 8px 0 16px; }
+  h2 { font-size: 15px; }
+  .empty { color: var(--dim); text-align: center; padding: 60px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Matcher v3 Review</h1>
+  <nav>
+    <button data-tab="queue" class="active">Queue</button>
+    <button data-tab="clusters">Clusters</button>
+    <button data-tab="stats">Stats</button>
+  </nav>
+  <div id="progress"></div>
+</header>
+<main>
+  <section id="tab-queue">
+    <div class="filters">
+      <select id="f-reason"><option value="">All reasons</option></select>
+      <select id="f-shop"><option value="">All shops</option></select>
+      <select id="f-band">
+        <option value="">All confidence</option>
+        <option value="high">High (≥0.75)</option>
+        <option value="mid">Mid (0.5–0.75)</option>
+        <option value="low">Low (&lt;0.5)</option>
+      </select>
+      <select id="f-labeled">
+        <option value="no" selected>Unlabeled</option>
+        <option value="yes">Labeled</option>
+        <option value="">All</option>
+      </select>
+      <span class="pill" id="f-count"></span>
+    </div>
+    <div class="hint">Keys: <b>A</b> match · <b>R</b> reject · <b>F</b> family · <b>S</b> skip (first unlabeled pair on page)</div>
+    <div id="queue-list"></div>
+    <div class="pager">
+      <button id="q-prev">← Prev</button>
+      <span id="q-page" class="meta"></span>
+      <button id="q-next">Next →</button>
+    </div>
+  </section>
+
+  <section id="tab-clusters" style="display:none">
+    <div class="filters">
+      <input type="text" id="c-search" placeholder="Search title / brand / id…">
+      <select id="c-minsize">
+        <option value="2">size ≥ 2</option>
+        <option value="3">size ≥ 3</option>
+        <option value="5">size ≥ 5</option>
+        <option value="10">size ≥ 10</option>
+      </select>
+      <span class="pill" id="c-count"></span>
+    </div>
+    <table>
+      <thead><tr><th>Cluster</th><th>Brand</th><th>Size</th><th>Shops</th><th>Min conf</th></tr></thead>
+      <tbody id="cluster-rows"></tbody>
+    </table>
+    <div class="pager">
+      <button id="c-prev">← Prev</button>
+      <span id="c-page" class="meta"></span>
+      <button id="c-next">Next →</button>
+    </div>
+  </section>
+
+  <section id="tab-stats" style="display:none">
+    <div class="stat-grid" id="stat-cards"></div>
+    <h2>Queue by reason</h2>
+    <table><thead><tr><th>Reason</th><th>Pairs</th></tr></thead><tbody id="stat-reasons"></tbody></table>
+    <h2 style="margin-top:20px">Label decisions</h2>
+    <table><thead><tr><th>Decision</th><th>Count</th></tr></thead><tbody id="stat-decisions"></tbody></table>
+    <h2 style="margin-top:20px">Label throughput (last 14 days)</h2>
+    <table><thead><tr><th>Day</th><th>Labels</th></tr></thead><tbody id="stat-throughput"></tbody></table>
+  </section>
+</main>
+
+<div id="modal-root"></div>
+
+<script>
+const state = {
+  tab: "queue",
+  queue: { offset: 0, limit: 25, total: 0, items: [] },
+  clusters: { offset: 0, limit: 30, total: 0, items: [] },
+};
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (n) => n == null ? "—" : Number(n).toLocaleString();
+const pct = (n) => n == null ? "—" : (Number(n) * 100).toFixed(0) + "%";
+
+async function api(path) { const r = await fetch(path); if (!r.ok) throw new Error(await r.text()); return r.json(); }
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : null });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// ---------------- tabs
+document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
+  state.tab = b.dataset.tab;
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
+  ["queue", "clusters", "stats"].forEach((t) => $("#tab-" + t).style.display = t === state.tab ? "" : "none");
+  if (state.tab === "queue") loadQueue();
+  if (state.tab === "clusters") loadClusters();
+  if (state.tab === "stats") loadStats();
+});
+
+// ---------------- queue
+async function loadFacets() {
+  const f = await api("/api/queue/facets");
+  $("#progress").textContent = `${fmt(f.labeled)} / ${fmt(f.total)} labeled`;
+  const rs = $("#f-reason");
+  if (rs.options.length <= 1) {
+    for (const r of f.reasons) rs.insertAdjacentHTML("beforeend",
+      `<option value="${esc(r.reason)}">${esc(r.reason)} (${fmt(r.n)})</option>`);
+  }
+  const ss = $("#f-shop");
+  if (ss.options.length <= 1) {
+    for (const s of f.shops) if (s.shop) ss.insertAdjacentHTML("beforeend",
+      `<option value="${esc(s.shop)}">${esc(s.shop)} (${fmt(s.n)})</option>`);
+  }
+}
+
+function queueParams() {
+  const p = new URLSearchParams({ offset: state.queue.offset, limit: state.queue.limit });
+  if ($("#f-reason").value) p.set("reason", $("#f-reason").value);
+  if ($("#f-shop").value) p.set("shop", $("#f-shop").value);
+  if ($("#f-band").value) p.set("band", $("#f-band").value);
+  if ($("#f-labeled").value) p.set("labeled", $("#f-labeled").value);
+  return p;
+}
+
+async function loadQueue() {
+  const data = await api("/api/queue?" + queueParams());
+  state.queue.items = data.items; state.queue.total = data.total;
+  $("#f-count").textContent = fmt(data.total) + " pairs match filter";
+  const page = Math.floor(state.queue.offset / state.queue.limit) + 1;
+  const pages = Math.max(1, Math.ceil(data.total / state.queue.limit));
+  $("#q-page").textContent = `page ${page} / ${pages}`;
+  $("#q-prev").disabled = state.queue.offset === 0;
+  $("#q-next").disabled = state.queue.offset + state.queue.limit >= data.total;
+  $("#queue-list").innerHTML = data.items.length
+    ? data.items.map(renderPair).join("")
+    : '<div class="empty">Nothing matches this filter.</div>';
+  loadFacets();
+}
+
+function card(p) {
+  const attrs = Object.entries(p.attrs || {}).slice(0, 10)
+    .map(([k, v]) => `<span class="pill">${esc(k)}: ${esc(Array.isArray(v) ? v.join(" ") : v)}</span>`).join("");
+  return `<div class="card">
+    <div class="shop">${esc(p.shop)}</div>
+    <div class="title"><a href="${esc(p.url || "#")}" target="_blank" rel="noopener">${esc(p.title)}</a></div>
+    <div class="meta">brand <b>${esc(p.brand || "—")}</b> · sku <b>${esc(p.sku || "—")}</b> ·
+      price <b>${fmt(p.price)}</b> · ${esc(p.stock_status || "")}</div>
+    <div class="attrs">${attrs}</div>
+  </div>`;
+}
+
+function renderPair(item) {
+  const conf = item.rule_confidence;
+  const conflicts = (item.rule_conflicts || [])
+    .map((c) => `<span class="pill red">${esc(c)}</span>`).join("");
+  const matched = (item.matched_attributes || []).slice(0, 6)
+    .map((c) => `<span class="pill green">${esc(c)}</span>`).join("");
+  const ai = item.ai_judgement
+    ? `<span class="pill amber">AI: ${esc(item.ai_judgement.relationship)} ${pct(item.ai_judgement.confidence)}</span>`
+    : "";
+  const labelPill = item.label
+    ? `<span class="pill green">labeled: ${esc(item.label.decision)}</span>` : "";
+  return `<div class="pair ${item.label ? "labeled" : ""}" data-pair="${esc(item.pair_id)}"
+        data-left="${esc(item.left.id)}" data-right="${esc(item.right.id)}">
+    <div class="pair-head">
+      <span class="pill">conf ${conf == null ? "—" : conf.toFixed(2)}</span>
+      ${item.reranker_score != null ? `<span class="pill">rerank ${item.reranker_score.toFixed(2)}</span>` : ""}
+      <span class="pill">${esc(item.review_reason)}</span>
+      ${ai} ${matched} ${conflicts} ${labelPill}
+    </div>
+    <div class="cards">${card(item.left)}${card(item.right)}</div>
+    <div class="actions">
+      <button class="btn-match" onclick="label(this,'exact_match')">Match (A)</button>
+      <button class="btn-family" onclick="label(this,'same_family')">Family (F)</button>
+      <button class="btn-reject" onclick="label(this,'reject')">Reject (R)</button>
+      <button class="btn-skip" onclick="label(this,'skip')">Skip (S)</button>
+    </div>
+  </div>`;
+}
+
+async function label(el, decision) {
+  const pair = el.closest(".pair");
+  await post("/api/label", {
+    pair_id: pair.dataset.pair, left_id: pair.dataset.left, right_id: pair.dataset.right,
+    decision, reviewer: "human",
+  });
+  pair.classList.add("labeled");
+  const next = document.querySelector(".pair:not(.labeled)");
+  if (next) next.scrollIntoView({ behavior: "smooth", block: "center" });
+  else if ($("#f-labeled").value === "no") loadQueue();
+  loadFacets();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (state.tab !== "queue" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  const map = { a: "exact_match", r: "reject", f: "same_family", s: "skip" };
+  const decision = map[e.key.toLowerCase()];
+  if (!decision) return;
+  const pair = document.querySelector(".pair:not(.labeled) .actions button");
+  if (pair) label(pair, decision);
+});
+
+["f-reason", "f-shop", "f-band", "f-labeled"].forEach((id) =>
+  $("#" + id).onchange = () => { state.queue.offset = 0; loadQueue(); });
+$("#q-prev").onclick = () => { state.queue.offset = Math.max(0, state.queue.offset - state.queue.limit); loadQueue(); };
+$("#q-next").onclick = () => { state.queue.offset += state.queue.limit; loadQueue(); };
+
+// ---------------- clusters
+async function loadClusters() {
+  const p = new URLSearchParams({ offset: state.clusters.offset, limit: state.clusters.limit,
+    min_size: $("#c-minsize").value });
+  if ($("#c-search").value.trim()) p.set("query", $("#c-search").value.trim());
+  const data = await api("/api/clusters?" + p);
+  state.clusters.total = data.total;
+  $("#c-count").textContent = fmt(data.total) + " clusters";
+  const page = Math.floor(state.clusters.offset / state.clusters.limit) + 1;
+  const pages = Math.max(1, Math.ceil(data.total / state.clusters.limit));
+  $("#c-page").textContent = `page ${page} / ${pages}`;
+  $("#c-prev").disabled = state.clusters.offset === 0;
+  $("#c-next").disabled = state.clusters.offset + state.clusters.limit >= data.total;
+  $("#cluster-rows").innerHTML = data.items.map((c) => `
+    <tr class="clickable" onclick="openCluster('${esc(c.cluster_id)}')">
+      <td>${esc(c.canonical_title || c.cluster_id)}</td>
+      <td>${esc(c.canonical_brand || "—")}</td>
+      <td>${c.size}</td>
+      <td>${c.shops.map((s) => `<span class="pill">${esc(s)}</span>`).join(" ")}</td>
+      <td>${c.min_confidence == null ? "—" : c.min_confidence.toFixed(2)}</td>
+    </tr>`).join("") || '<tr><td colspan="5" class="empty">No clusters.</td></tr>';
+}
+
+async function openCluster(id) {
+  const c = await api("/api/clusters/" + encodeURIComponent(id));
+  const members = Object.entries(c.members || {}).map(([shop, ms]) => ms.map((m) => `
+    <tr><td><span class="pill">${esc(shop)}</span></td>
+        <td><a href="${esc(m.url || "#")}" target="_blank" rel="noopener" style="color:var(--text)">${esc(m.title)}</a></td>
+        <td>${fmt(m.price)}</td><td>${esc(m.stock_status || "")}</td></tr>`).join("")).join("");
+  $("#modal-root").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()">
+    <div class="modal">
+      <h3>${esc(c.canonical_title || c.cluster_id)}</h3>
+      <div class="meta" style="margin-bottom:10px">
+        ${esc(c.cluster_id)} · size ${c.size} · min confidence ${c.min_confidence == null ? "—" : c.min_confidence.toFixed(2)}
+      </div>
+      <table><thead><tr><th>Shop</th><th>Title</th><th>Price</th><th>Stock</th></tr></thead>
+      <tbody>${members}</tbody></table>
+      <div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end">
+        <button class="btn-skip actions-btn" style="background:var(--panel2);color:var(--dim);border:1px solid var(--border);border-radius:8px;padding:7px 16px;cursor:pointer" onclick="closeModal()">Close</button>
+        <button class="danger" onclick="splitCluster('${esc(c.cluster_id)}')">Split cluster (reject all edges)</button>
+      </div>
+    </div></div>`;
+}
+
+function closeModal() { $("#modal-root").innerHTML = ""; }
+
+async function splitCluster(id) {
+  if (!confirm("Create reject labels for every cross-shop pair in this cluster?")) return;
+  const res = await post("/api/clusters/" + encodeURIComponent(id) + "/split");
+  alert(`Created ${res.reject_labels_created} reject labels. The next run dissolves this cluster.`);
+  closeModal();
+}
+
+$("#c-search").oninput = debounce(() => { state.clusters.offset = 0; loadClusters(); }, 350);
+$("#c-minsize").onchange = () => { state.clusters.offset = 0; loadClusters(); };
+$("#c-prev").onclick = () => { state.clusters.offset = Math.max(0, state.clusters.offset - state.clusters.limit); loadClusters(); };
+$("#c-next").onclick = () => { state.clusters.offset += state.clusters.limit; loadClusters(); };
+
+function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
+
+// ---------------- stats
+async function loadStats() {
+  const data = await api("/api/stats");
+  const q = data.queue, r = data.run || {};
+  const cards = [
+    ["Queue pairs", fmt(q.total)], ["Labeled", fmt(q.labeled)],
+    ["Remaining", fmt(q.total - q.labeled)],
+    ["Clusters", fmt(r.clusters)], ["Matched products", fmt(r.matched_products)],
+    ["Unmatched", fmt(r.unmatched)],
+    ["Reranker matched", fmt(r.reranker_accepted)], ["Classifier matched", fmt(r.classifier_accepted)],
+    ["LLM judged", fmt(r.ai_judged)], ["Spend", r.spend_usd != null ? "$" + r.spend_usd : "—"],
+  ];
+  $("#stat-cards").innerHTML = cards.map(([l, v]) =>
+    `<div class="stat"><div class="value">${v}</div><div class="label">${l}</div></div>`).join("");
+  $("#stat-reasons").innerHTML = q.reasons.map((x) =>
+    `<tr><td>${esc(x.reason)}</td><td>${fmt(x.n)}</td></tr>`).join("") || "<tr><td colspan=2>—</td></tr>";
+  $("#stat-decisions").innerHTML = q.decisions.map((x) =>
+    `<tr><td>${esc(x.decision)}</td><td>${fmt(x.n)}</td></tr>`).join("") || "<tr><td colspan=2>—</td></tr>";
+  $("#stat-throughput").innerHTML = q.throughput.map((x) =>
+    `<tr><td>${esc(x.day)}</td><td>${fmt(x.n)}</td></tr>`).join("") || "<tr><td colspan=2>—</td></tr>";
+}
+
+loadQueue();
+</script>
+</body>
+</html>
