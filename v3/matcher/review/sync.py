@@ -18,7 +18,7 @@ from pathlib import Path
 
 # Everything the review app touches: the queue it hands out, the ground-truth sample
 # under its second tab, the decisions, and the reservations that keep reviewers apart.
-REVIEW_TABLES = ("review_queue", "ground_truth", "labels", "review_leases")
+REVIEW_TABLES = ("review_queue", "ground_truth", "labels", "review_leases", "review_skips")
 
 # Bulk that only the pipeline reads. ai_cache alone is 1.2M rows of paid Opus verdicts;
 # shipping it to a public review host would be both slow and a needless exposure.
@@ -81,8 +81,10 @@ def export_review_db(source, destination):
             dst.execute(f"DROP TABLE {table}")
             dropped.append((table, rows))
     # Reservations belong to the host that issued them; carrying stale ones across would
-    # hide part of the queue on the new host until they timed out.
+    # hide part of the queue on the new host until they timed out. Skips are keyed on
+    # the same per-browser ids and are just as local.
     dst.execute("DELETE FROM review_leases")
+    dst.execute("DELETE FROM review_skips")
     dst.commit()
     dst.execute("VACUUM")
 

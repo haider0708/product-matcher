@@ -38,6 +38,30 @@
   .whoami button.ghost:hover { color: var(--text); background: var(--panel2); }
   #headline b { color: var(--text); }
 
+  /* ---------- name gate ----------
+     Covers everything, including the header, and has no close control. A reviewer who
+     dismissed the old prompt kept working, and every decision they made was filed under
+     "reviewer-4f2a1c" -- unusable when you need to ask them why. */
+  #name-gate { position: fixed; inset: 0; z-index: 100; display: none;
+               align-items: center; justify-content: center; padding: 20px;
+               background: rgba(8,10,14,.86); backdrop-filter: blur(6px); }
+  #name-gate.on { display: flex; }
+  #name-gate .card { background: var(--panel); border: 1px solid var(--border);
+                     border-radius: 14px; box-shadow: var(--shadow);
+                     padding: 26px 28px; width: 100%; max-width: 430px; }
+  #name-gate h2 { margin: 0 0 8px; font-size: 17px; }
+  #name-gate p { margin: 0 0 18px; color: var(--dim); font-size: 13px; }
+  #name-gate input { width: 100%; background: var(--bg); border: 1px solid var(--border);
+                     color: var(--text); border-radius: 9px; padding: 11px 13px;
+                     font: inherit; font-size: 15px; }
+  #name-gate input:focus { outline: none; border-color: var(--accent); }
+  #name-gate button { margin-top: 14px; width: 100%; background: var(--accent);
+                      border: none; color: #06090f; font: inherit; font-weight: 600;
+                      padding: 11px; border-radius: 9px; cursor: pointer; }
+  #name-gate button:disabled { opacity: .5; cursor: default; }
+  #name-gate .err { color: var(--red); font-size: 12.5px; min-height: 17px;
+                    margin: 9px 2px 0; }
+
   main { max-width: 1180px; margin: 0 auto; padding: 20px 20px 90px; }
   section { animation: fade .18s ease; }
   @keyframes fade { from { opacity: 0; transform: translateY(3px); } }
@@ -170,6 +194,19 @@
   <div id="headline"></div>
   <div id="whoami" class="whoami"></div>
 </header>
+
+<div id="name-gate">
+  <div class="card">
+    <h2>Who is reviewing?</h2>
+    <p>Your name is recorded on every decision you make, so the team can ask you about
+       a match later. Nobody can review without one.</p>
+    <input id="name-input" maxlength="32" autocomplete="name" spellcheck="false"
+           placeholder="e.g. Amine B." aria-label="Your name">
+    <div class="err" id="name-error"></div>
+    <button id="name-submit">Start reviewing</button>
+  </div>
+</div>
+
 <main>
 
   <!-- ============ FOCUS ============ -->
@@ -313,18 +350,43 @@ const money = (n) => (n == null ? "—" : Number(n).toLocaleString(undefined, { 
 async function handle(response) {
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error((body && body.detail) || `${response.status} ${response.statusText}`);
+    const error = new Error((body && body.detail) || `${response.status} ${response.statusText}`);
+    error.status = response.status;   // callers need 409 and 428 apart from "it failed"
+    throw error;
   }
   return response.json();
 }
+// A 428 means the name cookie is gone -- expired, cleared, or a second device. Reopen
+// the gate and retry once, so a reviewer mid-batch sees a name box rather than an
+// error toast on every click.
+async function withName(attempt) {
+  try {
+    return await attempt();
+  } catch (err) {
+    if (err.status !== 428) throw err;
+    await requireName(true);
+    return attempt();
+  }
+}
 async function api(path) {
-  return handle(await fetch(path));
+  return withName(async () => handle(await fetch(path)));
 }
 async function send(path, method = "POST", body = null) {
-  return handle(await fetch(path, {
+  return withName(async () => handle(await fetch(path, {
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : null,
+  })));
+}
+// Raw variants for the gate itself: routing its own 428 back through the gate loops.
+async function apiRaw(path) {
+  return handle(await fetch(path));
+}
+async function sendRaw(path, body) {
+  return handle(await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   }));
 }
 function toast(message, undoFn) {
@@ -639,6 +701,9 @@ function renderTruth() {
 // ---------------- keyboard
 document.addEventListener("keydown", (event) => {
   if (["INPUT", "SELECT", "TEXTAREA"].includes(event.target.tagName) || event.metaKey || event.ctrlKey) return;
+  // While the name gate is up the cards behind it are still loaded; a stray "s" would
+  // skip one the reviewer never saw.
+  if ($("#name-gate").classList.contains("on")) return;
   const mode = state.tab === "focus" ? "focus" : state.tab === "truth" ? "truth" : null;
   if (!mode) return;
   const key = event.key.toLowerCase();
@@ -688,34 +753,76 @@ async function loadHeadline() {
 }
 
 async function loadMe() {
-  state.me = await api("/api/me");
+  state.me = await apiRaw("/api/me");
   renderWhoami();
-  // Anyone can label without ceremony, but an unnamed reviewer shows up in the audit
-  // trail as "reviewer-4f2a1c", which is useless when you want to ask someone about a
-  // decision. Ask once, never block on it.
-  if (!state.me.named) promptForName();
+  // Blocking on purpose. This used to be a window.prompt that could be cancelled, and
+  // a reviewer who cancelled it went right on labelling -- their whole afternoon filed
+  // under "reviewer-4f2a1c". The server refuses unnamed writes now; this is the half
+  // that makes the refusal something a reviewer never has to hit.
+  if (!state.me.named) await requireName(false);
 }
 
 function renderWhoami() {
   $("#whoami").innerHTML =
     `<span class="pill">${esc(state.me.reviewer)}</span>` +
     '<button id="rename" class="ghost">Change name</button>';
-  $("#rename").onclick = () => promptForName();
+  $("#rename").onclick = () => requireName(true);
 }
 
-async function promptForName() {
-  const typed = window.prompt(
-    "Your name — recorded on every decision you make, so the team knows whose " +
-    "judgement a match reflects.", state.me.named ? state.me.reviewer : "");
-  if (typed === null) return;
-  try {
-    const res = await send("/api/me", "POST", { reviewer: typed });
-    state.me.reviewer = res.reviewer;
-    state.me.named = true;
-    renderWhoami();
-  } catch (err) {
-    toast(`Name not saved — ${err.message}`);
-  }
+/* The gate. Resolves only once the server has accepted a name -- there is no cancel,
+   no Escape and no backdrop click, because every exit from here is a way back to
+   anonymous decisions. `reopened` distinguishes a mid-session expiry from first load. */
+function requireName(reopened) {
+  // Several requests can fail with 428 at once. They must all wait on one dialog, not
+  // stack four of them fighting over the same input.
+  if (requireName.pending) return requireName.pending;
+  const gate = $("#name-gate");
+  const input = $("#name-input");
+  const submit = $("#name-submit");
+  const error = $("#name-error");
+
+  gate.classList.add("on");
+  input.value = state.me.named ? state.me.reviewer : "";
+  error.textContent = reopened && !state.me.named
+    ? "Your session lost its name — please enter it again."
+    : "";
+  setTimeout(() => input.focus(), 30);
+
+  requireName.pending = new Promise((resolve) => {
+    async function attempt() {
+      const typed = input.value.trim();
+      if (!typed) { error.textContent = "Please enter your name."; input.focus(); return; }
+      submit.disabled = true;
+      try {
+        const res = await sendRaw("/api/me", { reviewer: typed });
+        state.me.reviewer = res.reviewer;
+        state.me.named = true;
+        renderWhoami();
+        gate.classList.remove("on");
+        cleanup();
+        resolve();
+      } catch (err) {
+        error.textContent = err.message;
+        input.focus();
+        input.select();
+      } finally {
+        submit.disabled = false;
+      }
+    }
+    function onKey(event) {
+      if (event.key === "Enter") { event.preventDefault(); attempt(); }
+      // Escape would dismiss the overlay in some browsers' dialog handling; swallow it.
+      if (event.key === "Escape") event.preventDefault();
+    }
+    function cleanup() {
+      submit.onclick = null;
+      gate.removeEventListener("keydown", onKey, true);
+      requireName.pending = null;
+    }
+    submit.onclick = attempt;
+    gate.addEventListener("keydown", onKey, true);
+  });
+  return requireName.pending;
 }
 
 async function loadQueue() {

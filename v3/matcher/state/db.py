@@ -165,6 +165,17 @@ CREATE TABLE IF NOT EXISTS review_leases (
 );
 CREATE INDEX IF NOT EXISTS idx_leases_reviewer ON review_leases(reviewer_id);
 CREATE INDEX IF NOT EXISTS idx_leases_expires ON review_leases(expires_at);
+
+-- "I cannot judge this one" is a fact about one reviewer, not about the pair. Storing
+-- it in `labels` made it a verdict: the pair was excluded from everybody's pool for
+-- good, counted as reviewed, and carried a meaningless decision into the next run.
+CREATE TABLE IF NOT EXISTS review_skips (
+    pair_id     TEXT NOT NULL,
+    reviewer_id TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    PRIMARY KEY (pair_id, reviewer_id)
+);
+CREATE INDEX IF NOT EXISTS idx_skips_reviewer ON review_skips(reviewer_id);
 """
 
 SCHEMA += _LEASE_SCHEMA
@@ -190,6 +201,7 @@ class StateDB:
         self._drop_outdated_tables()
         self._conn.executescript(SCHEMA)
         self._add_missing_columns()
+        self._rehome_skips()
 
     def _columns(self, table):
         return {row["name"] for row in self._conn.execute(f"PRAGMA table_info({table})")}
@@ -216,6 +228,34 @@ class StateDB:
         label_columns = self._columns("labels")
         if label_columns and "reviewer_id" not in label_columns:
             self._conn.execute("ALTER TABLE labels ADD COLUMN reviewer_id TEXT")
+
+    def _rehome_skips(self):
+        """Move skips that were recorded as labels into `review_skips`.
+
+        Every one of them is currently holding a pair out of the queue for everybody
+        and inflating the reviewed count. Leaving them in place would also carry a
+        `skip` decision into the next pipeline run, where nothing knows what to do
+        with it.
+
+        Checked before it is run: this opens on every StateDB, including the pipeline's,
+        and taking a write transaction each time would serialise readers for nothing.
+        """
+        if not self._conn.execute(
+            "SELECT 1 FROM labels WHERE decision = 'skip' LIMIT 1"
+        ).fetchone():
+            return
+        self._conn.execute("BEGIN IMMEDIATE")
+        try:
+            self._conn.execute(
+                "INSERT OR IGNORE INTO review_skips (pair_id, reviewer_id, created_at) "
+                "SELECT pair_id, COALESCE(reviewer_id, ''), created_at "
+                "FROM labels WHERE decision = 'skip'"
+            )
+            self._conn.execute("DELETE FROM labels WHERE decision = 'skip'")
+            self._conn.commit()
+        except Exception:
+            self._conn.rollback()
+            raise
 
     # ---------------------------------------------------------------- plumbing
 
@@ -428,6 +468,38 @@ class StateDB:
         )
         return (rows[0]["reviewer"], rows[0]["reviewer_id"]) if rows else (None, None)
 
+    def rename_reviewer(self, reviewer_id, name):
+        """Put `name` on everything this browser has already decided.
+
+        Two cases, one fix. Someone who labelled before the name gate existed is on
+        record as "reviewer-4d20cd"; the moment they give a name, their earlier work
+        should stop being anonymous rather than staying stranded forever. And someone
+        who corrects "amine" to "Amine B." should be one person in the leaderboard, not
+        two. The session id is the identity throughout, so both are the same update.
+
+        Cluster splits are stored as "<name>:split" to keep bulk actions distinguishable
+        from considered ones; the suffix is preserved rather than flattened away.
+        """
+        now = _now()
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cursor = self._conn.execute(
+                    "UPDATE labels SET reviewer = CASE WHEN reviewer LIKE '%:split' "
+                    "THEN ? || ':split' ELSE ? END, updated_at = ? WHERE reviewer_id = ?",
+                    (name, name, now, reviewer_id),
+                )
+                renamed = cursor.rowcount
+                self._conn.execute(
+                    "UPDATE review_leases SET reviewer = ? WHERE reviewer_id = ?",
+                    (name, reviewer_id),
+                )
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
+        return renamed
+
     # ---------------------------------------------------------------- leases
 
     def lease_review_batch(self, reviewer_id, reviewer="", limit=25, ttl_minutes=45):
@@ -464,12 +536,16 @@ class StateDB:
                 shortfall = max(0, limit - len(held))
                 if shortfall:
                     fresh = self._conn.execute(
+                        # A pair this reviewer skipped goes back to the pool for other
+                        # people but must not come round to them again.
                         "SELECT q.pair_id FROM review_queue q "
                         "LEFT JOIN labels l ON l.pair_id = q.pair_id "
                         "LEFT JOIN review_leases v ON v.pair_id = q.pair_id "
-                        "WHERE l.pair_id IS NULL AND v.pair_id IS NULL "
+                        "LEFT JOIN review_skips s ON s.pair_id = q.pair_id "
+                        "  AND s.reviewer_id = ? "
+                        "WHERE l.pair_id IS NULL AND v.pair_id IS NULL AND s.pair_id IS NULL "
                         "ORDER BY q.rule_confidence DESC, q.id ASC LIMIT ?",
-                        (shortfall,),
+                        (reviewer_id, shortfall),
                     ).fetchall()
                     self._conn.executemany(
                         "INSERT OR REPLACE INTO review_leases"
@@ -501,6 +577,39 @@ class StateDB:
             item["label"] = None  # leased rows are unlabelled by construction
             items.append(item)
         return items
+
+    def skip_pair(self, pair_id, reviewer_id):
+        """Pass a pair on: it leaves this reviewer's queue and returns to the pool.
+
+        Deliberately not a label. A label is a verdict on the pair and excludes it from
+        everyone's queue for good; "I cannot judge this one" says nothing about whether
+        the two products match, and the next reviewer deserves the chance to say.
+        """
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO review_skips (pair_id, reviewer_id, created_at) "
+                    "VALUES(?,?,?)",
+                    (pair_id, reviewer_id, _now()),
+                )
+                self._conn.execute(
+                    "DELETE FROM review_leases WHERE pair_id = ? AND reviewer_id = ?",
+                    (pair_id, reviewer_id),
+                )
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
+
+    def unskip_pair(self, pair_id, reviewer_id):
+        """Undo a skip. Returns True if there was one to take back."""
+        with self._lock:
+            cursor = self._conn.execute(
+                "DELETE FROM review_skips WHERE pair_id = ? AND reviewer_id = ?",
+                (pair_id, reviewer_id),
+            )
+            return cursor.rowcount > 0
 
     def release_lease(self, pair_id, reviewer_id=None):
         """Give a pair back to the pool. Skipping should not park it for 45 minutes."""

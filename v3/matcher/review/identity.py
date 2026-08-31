@@ -7,9 +7,15 @@ reviewer is handed the same pairs, and twenty people spend the afternoon labelli
 same twenty rows -- the exact mixing this is meant to prevent.
 
 So each browser silently gets an opaque session id the first time it loads the page.
-That id is what leases and label ownership key on. A display name is layered on top
-purely so the audit trail and leaderboard read as people rather than hex strings; it
-is client-supplied and cosmetic, which is fine when there is nothing to impersonate.
+That id is what leases and label ownership key on.
+
+A display name is required on top of it before anyone can be handed work. Not for
+security -- there is nothing to impersonate here -- but because a decision is only
+useful if you can go back and ask the person who made it. A queue labelled by
+"reviewer-4f2a1c" and "reviewer-91be03" is a queue nobody can audit, and the name was
+skippable until a reviewer dismissed the prompt and labelled anyway. `named` is what
+the write endpoints check; the hex fallback exists only so read-only views have
+something to render.
 """
 
 import re
@@ -35,19 +41,20 @@ def normalise_name(raw):
     return name if NAME_PATTERN.match(name) else None
 
 
-def display_name(request, session_id):
-    """The name to record on a label: what they typed, else a stable fallback."""
-    return normalise_name(request.cookies.get(NAME_COOKIE)) or f"reviewer-{session_id[:6]}"
+def fallback_name(session_id):
+    """What to show before a name is given. Never reaches a label: writes are gated."""
+    return f"reviewer-{session_id[:6]}"
 
 
 class Identity:
     """Session id plus display name for one request."""
 
-    __slots__ = ("session_id", "name", "is_new")
+    __slots__ = ("session_id", "name", "named", "is_new")
 
-    def __init__(self, session_id, name, is_new):
+    def __init__(self, session_id, name, named, is_new):
         self.session_id = session_id
         self.name = name
+        self.named = named
         self.is_new = is_new
 
     @classmethod
@@ -55,7 +62,8 @@ class Identity:
         existing = request.cookies.get(SESSION_COOKIE) or ""
         valid = bool(re.fullmatch(r"[0-9a-f]{16}", existing))
         session_id = existing if valid else new_session_id()
-        return cls(session_id, display_name(request, session_id), not valid)
+        chosen = normalise_name(request.cookies.get(NAME_COOKIE))
+        return cls(session_id, chosen or fallback_name(session_id), chosen is not None, not valid)
 
     def attach(self, response):
         """Persist the session id so the next request lands in the same lease lane."""

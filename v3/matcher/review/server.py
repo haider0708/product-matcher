@@ -17,6 +17,13 @@ from .identity import NAME_COOKIE, Identity, normalise_name
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_SPLIT_EDGES = 300
 
+# 428 Precondition Required: "set a name first, then retry". Distinct from 401/403 so
+# the frontend can tell "you have not introduced yourself" apart from "that is not
+# yours", and so a name cookie that expires mid-session reopens the dialog instead of
+# looking like a random failure.
+NAME_REQUIRED = 428
+NAME_REQUIRED_DETAIL = "Enter your name before reviewing — it is recorded on every decision."
+
 
 class LabelRequest(BaseModel):
     pair_id: str
@@ -66,6 +73,20 @@ def create_app(cfg):
         request.state.identity = identity
         return identity.attach(await call_next(request))
 
+    def require_name(request):
+        """Every endpoint that creates or attributes work goes through here.
+
+        Gating this in the browser alone would not hold: the dialog is dismissable from
+        devtools, the endpoints answer curl, and a name cookie that expires quietly
+        turns a named reviewer back into `reviewer-4f2a1c` mid-session. The point of the
+        name is that a decision can be traced to a person, which only works if there is
+        no path to a label without one.
+        """
+        identity = request.state.identity
+        if not identity.named:
+            raise HTTPException(NAME_REQUIRED, NAME_REQUIRED_DETAIL)
+        return identity
+
     @app.get("/")
     def index():
         return FileResponse(STATIC_DIR / "index.html")
@@ -83,12 +104,19 @@ def create_app(cfg):
 
     @app.post("/api/me")
     def set_name(body: NameRequest, request: Request, response: Response):
-        """Record a display name. Cosmetic -- the lease lane is the session id."""
+        """Record a display name, and claim anything this browser already decided.
+
+        Open on purpose -- this is the one endpoint an unnamed browser must reach, or
+        there is no way through the gate.
+        """
         name = normalise_name(body.reviewer)
         if not name:
             raise HTTPException(400, "2-32 characters: letters, digits, spaces, . _ - or '")
         response.set_cookie(NAME_COOKIE, name, max_age=180 * 24 * 3600, samesite="lax")
-        return {"ok": True, "reviewer": name}
+        # Work done before the name was given is not orphaned: the session id has been
+        # the identity all along, so the decisions are simply relabelled with it.
+        claimed = db.rename_reviewer(request.state.identity.session_id, name)
+        return {"ok": True, "reviewer": name, "claimed": claimed}
 
     # ------------------------------------------------ queue (paginated)
 
@@ -120,7 +148,7 @@ def create_app(cfg):
         every reviewer the identical head of the same list: two browsers open side by
         side get the same card, and whoever clicks second overwrites the first.
         """
-        identity = request.state.identity
+        identity = require_name(request)
         items = db.lease_review_batch(
             identity.session_id,
             identity.name,
@@ -154,9 +182,15 @@ def create_app(cfg):
 
     @app.post("/api/label")
     def label(body: LabelRequest, request: Request):
+        identity = require_name(request)
         if body.decision not in LABEL_DECISIONS:
             raise HTTPException(400, f"decision must be one of {sorted(LABEL_DECISIONS)}")
-        identity = request.state.identity
+        if body.decision == "skip":
+            # Skip means "not me", not "nobody, ever". Recording it as a label made it
+            # a verdict: the pair left everyone's queue permanently, counted towards
+            # the reviewed total, and carried a `skip` decision into the next run.
+            db.skip_pair(body.pair_id, identity.session_id)
+            return {"ok": True, "reviewer": identity.name, "skipped": True}
         # One atomic write. Reading the existing owner and then inserting would be a
         # check-then-act race: two reviewers landing on the same pair both see it
         # unlabelled, both write, and the slower click silently replaces the faster
@@ -172,10 +206,6 @@ def create_app(cfg):
         )
         if not saved:
             raise HTTPException(409, f"Already decided by {owner} — your label was not saved")
-        if body.decision == "skip":
-            # Skip means "not me", not "nobody, ever": hand it back to the pool so it
-            # reaches a different reviewer instead of becoming a permanent tombstone.
-            db.release_lease(body.pair_id)
         return {"ok": True, "reviewer": identity.name}
 
     @app.delete("/api/label/{pair_id:path}")
@@ -186,10 +216,12 @@ def create_app(cfg):
         Scoped to your own decisions: an undo that reached across reviewers would be a
         way to quietly delete someone else's afternoon.
         """
+        identity = require_name(request)
         owner, owner_id = db.label_owner(pair_id)
         if owner is None:
-            return {"ok": True, "removed": False}
-        identity = request.state.identity
+            # A skip is not a label, so undoing one has to clear its own record --
+            # otherwise the pair stays gone from this reviewer's queue after a refresh.
+            return {"ok": True, "removed": db.unskip_pair(pair_id, identity.session_id)}
         if owner_id and owner_id != identity.session_id:
             raise HTTPException(403, f"That decision belongs to {owner}")
         return {"ok": True, "removed": db.delete_label(pair_id, identity.session_id)}
@@ -267,8 +299,8 @@ def create_app(cfg):
 
         The next pipeline run applies these labels in routing, dissolving the cluster.
         """
-        reviewer = request.state.identity.name
-        reviewer_id = request.state.identity.session_id
+        identity = require_name(request)
+        reviewer, reviewer_id = identity.name, identity.session_id
         target = None
         for cluster in load_clusters():
             if cluster.get("cluster_id") == cluster_id:

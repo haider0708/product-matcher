@@ -59,9 +59,16 @@ def reviewer_client(app, name=None):
 
 class TestNoSignIn:
     def test_the_app_is_open_with_no_login_step(self, app):
+        """No password, no account, no login page -- the link is the whole entry.
+
+        Giving a name is required before being handed work (see
+        test_review_name_required.py), but that is a text box on the page, not a
+        credential: nothing is checked against anything.
+        """
         client = TestClient(app)
         assert client.get("/").status_code == 200
         assert client.get("/api/queue").status_code == 200
+        assert client.post("/api/me", json={"reviewer": "Amine"}).status_code == 200
         assert client.get("/api/queue/next").status_code == 200
 
     def test_a_first_visit_is_given_a_stable_identity_automatically(self, app):
@@ -75,11 +82,14 @@ class TestNoSignIn:
         b = reviewer_client(app)
         assert a.get("/api/me").json()["reviewer_id"] != b.get("/api/me").json()["reviewer_id"]
 
-    def test_a_name_is_optional_and_falls_back_to_something_traceable(self, app):
+    def test_an_unnamed_visitor_is_flagged_so_the_page_can_ask(self, app):
+        """The fallback name is for rendering the header before they answer. It is not
+        a working identity: every write endpoint refuses it."""
         client = reviewer_client(app)
         me = client.get("/api/me").json()
         assert me["named"] is False
         assert me["reviewer"].startswith("reviewer-")
+        assert client.get("/api/queue/next").status_code == 428
 
     def test_a_name_is_normalised_so_one_person_is_one_row(self, app):
         client = reviewer_client(app)

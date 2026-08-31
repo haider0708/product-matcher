@@ -109,8 +109,11 @@ class TestReviewServer:
                 }
             ],
         )
-        app = create_app(cfg)
-        return TestClient(app)
+        client = TestClient(create_app(cfg))
+        # Write endpoints refuse an unnamed browser; naming once here is what a real
+        # reviewer does before their first click.
+        client.post("/api/me", json={"reviewer": "Tester"})
+        return client
 
     def test_paginated_queue_endpoint(self, client):
         response = client.get("/api/queue?limit=10&offset=0")

@@ -382,6 +382,9 @@ class TestReviewApiAdditions:
         db.replace_ground_truth("gt-1", _gt_items())
         db.close()
         with TestClient(create_app(cfg)) as client:
+            # Write endpoints refuse an unnamed browser; naming once here is what a real
+            # reviewer does before their first click.
+            client.post("/api/me", json={"reviewer": "Tester"})
             yield client
 
     def test_groundtruth_endpoints(self, client):
