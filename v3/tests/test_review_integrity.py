@@ -374,6 +374,74 @@ def _expiries(db, reviewer_id):
     }
 
 
+def _queue(prefix, count):
+    return [
+        {"pair_id": f"{prefix}{i}||{prefix}q{i}", "left": {"id": f"{prefix}{i}", "shop": "a"},
+         "right": {"id": f"{prefix}q{i}", "shop": "b"}, "rule_confidence": 0.5,
+         "review_reason": "uncertain"}
+        for i in range(count)
+    ]
+
+
+class TestANewRunDoesNotLockReviewersOut:
+    def test_a_reviewer_holding_a_batch_still_gets_work(self, tmp_path):
+        """A pipeline run replaces the queue wholesale. The leases stayed, still pointing
+        at pairs that no longer exist: they counted as held, so the shortfall was zero and
+        no top-up ran, and the batch read back from review_queue came out empty. The
+        reviewer sat on an empty screen and no expiry was ever going to save them."""
+        db = StateDB(tmp_path / "state.sqlite")
+        try:
+            db.replace_review_queue("run1", _queue("old", 10))
+            assert len(db.lease_review_batch("sess-a", limit=10)) == 10
+
+            db.replace_review_queue("run2", _queue("new", 10))
+
+            assert len(db.lease_review_batch("sess-a", limit=10)) == 10
+        finally:
+            db.close()
+
+    def test_a_reservation_on_a_surviving_pair_is_kept(self, tmp_path):
+        """Most pairs come back run to run. Dropping every lease would hand the pair
+        somebody is mid-decision on to the next person who asks."""
+        db = StateDB(tmp_path / "state.sqlite")
+        try:
+            db.replace_review_queue("run1", _queue("p", 4))
+            db.lease_review_batch("sess-a", limit=4)
+
+            db.replace_review_queue("run2", _queue("p", 4))
+
+            assert set(_expiries(db, "sess-a")) == {f"p{i}||pq{i}" for i in range(4)}
+        finally:
+            db.close()
+
+    def test_a_skip_on_a_vanished_pair_is_forgotten(self, tmp_path):
+        db = StateDB(tmp_path / "state.sqlite")
+        try:
+            db.replace_review_queue("run1", _queue("old", 2))
+            db.skip_pair("old0||oldq0", "sess-a")
+
+            db.replace_review_queue("run2", _queue("new", 2))
+
+            assert db._query("SELECT COUNT(*) AS n FROM review_skips")[0]["n"] == 0
+        finally:
+            db.close()
+
+    def test_a_skip_on_a_surviving_pair_is_kept(self, tmp_path):
+        """The reviewer still cannot judge it; re-serving it to them is the bug the
+        skip table exists to prevent."""
+        db = StateDB(tmp_path / "state.sqlite")
+        try:
+            db.replace_review_queue("run1", _queue("p", 2))
+            db.skip_pair("p0||pq0", "sess-a")
+
+            db.replace_review_queue("run2", _queue("p", 2))
+
+            batch = db.lease_review_batch("sess-a", limit=10)
+            assert [item["pair_id"] for item in batch] == ["p1||pq1"]
+        finally:
+            db.close()
+
+
 class TestTheBrowseTabSaysWhoIsOnAPair:
     @pytest.fixture
     def app(self, tmp_path, monkeypatch):

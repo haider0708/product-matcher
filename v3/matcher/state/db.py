@@ -848,6 +848,21 @@ class StateDB:
                        VALUES(?,?,?,?,?,?,?,?,?)""",
                     rows,
                 )
+                # A reservation on a pair the new queue no longer contains is worse than
+                # useless: `lease_review_batch` still counts it as held, so the shortfall
+                # is zero and no top-up happens, while the batch it finally reads back
+                # from review_queue is empty. The reviewer is locked out for good, not
+                # until the lease expires. Skips are keyed the same way and are just as
+                # meaningless once the pair is gone. Pairs that survived the replacement
+                # keep both -- nobody loses a reservation they are still working on.
+                self._conn.execute(
+                    "DELETE FROM review_leases WHERE pair_id NOT IN "
+                    "(SELECT pair_id FROM review_queue)"
+                )
+                self._conn.execute(
+                    "DELETE FROM review_skips WHERE pair_id NOT IN "
+                    "(SELECT pair_id FROM review_queue)"
+                )
             except Exception:
                 self._conn.rollback()
                 raise
