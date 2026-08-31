@@ -126,6 +126,39 @@ Paginated SQLite-backed queue, server-side filters (shop / reason / confidence b
 cluster browser with split action, ground-truth labelling mode, stats panel.
 Keyboard: **A** match · **F** family · **R** reject · **S** skip.
 
+### Many reviewers at once
+
+There is no sign-in. Every browser is given an opaque session id on its first request
+and is handed a **reserved batch** of 25 unlabelled pairs (`review.lease_size`) that no
+other reviewer can be served, for 45 minutes (`review.lease_minutes`). Closing the tab
+returns the batch to the pool when the lease expires; a refresh resumes the same batch.
+
+Without reservations every reviewer is served the identical head of the same list, so
+the queue is worked N times over and drains at 1/N of its apparent rate. Two reviewers
+racing on one pair is settled by a single atomic write: the second gets **409** and is
+told whose decision stands, rather than silently replacing it. Undo is scoped to your
+own decisions.
+
+Type your name in the header if you want the leaderboard to show it. It is a label, not
+a login — the reservation lane is the session id, so two people who both type "Ahmed"
+still get disjoint work.
+
+### Hosting the queue for a team
+
+```powershell
+matcher review-bundle                 # dist/review/ : queue DB + cluster JSON, no AI cache
+# ship dist/review to the host, run serve.py behind nginx
+matcher review-import path/to/review.sqlite --dry-run   # preview the merge
+matcher review-import path/to/review.sqlite             # decisions -> local state DB
+```
+
+`review-bundle` drops the pipeline-only tables (the 1.2M-row AI cache and the training
+pairs), taking the database from ~956 MB to ~432 MB, ~84 MB gzipped.
+
+`review-import` never overwrites a local decision and never picks a winner when two
+people disagree: conflicts are listed for a human to settle. Imported labels flow into
+`labels`, which the next `run` applies as overrides during routing.
+
 ## Outputs
 
 `run` writes to `<data.output_root>/run_<timestamp>/`, mirrored to `latest/`:

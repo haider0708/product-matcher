@@ -128,6 +128,11 @@ class AIConfig(BaseModel):
 class ReviewConfig(BaseModel):
     host: str = "127.0.0.1"
     port: int = 8090
+    # How many pairs one reviewer is handed at a time, and how long they stay theirs.
+    # The lease has to outlast a coffee break but not a reviewer who closes the tab and
+    # never comes back, or their pairs are stranded until the run ends.
+    lease_size: int = 25
+    lease_minutes: int = 45
 
 
 class Config(BaseModel):

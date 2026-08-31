@@ -3,7 +3,7 @@
 import sqlite3
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from ..util import dumps, loads
@@ -22,6 +22,7 @@ _LABEL_FIELDS = (
     "decision",
     "reason",
     "reviewer",
+    "reviewer_id",
     "created_at",
     "updated_at",
 )
@@ -60,14 +61,15 @@ CREATE TABLE IF NOT EXISTS training_pairs (
 CREATE INDEX IF NOT EXISTS idx_training_source ON training_pairs(source);
 
 CREATE TABLE IF NOT EXISTS labels (
-    pair_id    TEXT PRIMARY KEY,
-    left_id    TEXT,
-    right_id   TEXT,
-    decision   TEXT NOT NULL,
-    reason     TEXT,
-    reviewer   TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    pair_id     TEXT PRIMARY KEY,
+    left_id     TEXT,
+    right_id    TEXT,
+    decision    TEXT NOT NULL,
+    reason      TEXT,
+    reviewer    TEXT,
+    reviewer_id TEXT,
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_labels_decision ON labels(decision);
 CREATE INDEX IF NOT EXISTS idx_labels_created ON labels(created_at);
@@ -145,6 +147,29 @@ CREATE TABLE IF NOT EXISTS eval_metrics (
 """
 
 
+# Kept separate from SCHEMA so the migration can rebuild the table from the same source
+# rather than a second, drifting copy of the DDL.
+_LEASE_SCHEMA = """
+-- Who is currently working on which pair. Without this every reviewer opening the app
+-- is served the same head of the same queue: with N reviewers the queue is worked N
+-- times over and drains at 1/N of the apparent rate, and two of them racing on one
+-- pair means the slower click silently overwrites the faster one.
+-- Keyed on an opaque per-browser id, not the display name: names are client-supplied
+-- and two people who both type "Ahmed" must still get disjoint work.
+-- Leases expire so a reviewer who closes the tab does not strand their batch.
+CREATE TABLE IF NOT EXISTS review_leases (
+    pair_id     TEXT PRIMARY KEY,
+    reviewer_id TEXT NOT NULL,
+    reviewer    TEXT,
+    expires_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_leases_reviewer ON review_leases(reviewer_id);
+CREATE INDEX IF NOT EXISTS idx_leases_expires ON review_leases(expires_at);
+"""
+
+SCHEMA += _LEASE_SCHEMA
+
+
 def _now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -154,12 +179,43 @@ class StateDB:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.RLock()
+        self._facet_cache = None
         self._conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA synchronous=NORMAL")
         self._conn.execute("PRAGMA busy_timeout=30000")
+        # Order matters: SCHEMA builds an index over review_leases(reviewer_id), which
+        # fails outright if an older shape of that table is still present.
+        self._drop_outdated_tables()
         self._conn.executescript(SCHEMA)
+        self._add_missing_columns()
+
+    def _columns(self, table):
+        return {row["name"] for row in self._conn.execute(f"PRAGMA table_info({table})")}
+
+    def _drop_outdated_tables(self):
+        """Rebuild tables whose shape changed and whose contents are disposable.
+
+        Leases are transient reservations, not results: an in-flight one is worth less
+        than a correct schema and they expire within the hour regardless. Dropping is
+        safer than patching column-by-column, which lets old shapes linger.
+        """
+        lease_columns = self._columns("review_leases")
+        if lease_columns and "reviewer_id" not in lease_columns:
+            self._conn.execute("DROP TABLE review_leases")
+
+    def _add_missing_columns(self):
+        """Add columns that post-date an existing state DB, keeping its rows.
+
+        `CREATE TABLE IF NOT EXISTS` is a no-op on a database that already has the
+        table, so a schema edit alone leaves a live DB one column short and every query
+        against it fails at runtime instead of here. The 1 GB production database is
+        not something to rebuild.
+        """
+        label_columns = self._columns("labels")
+        if label_columns and "reviewer_id" not in label_columns:
+            self._conn.execute("ALTER TABLE labels ADD COLUMN reviewer_id TEXT")
 
     # ---------------------------------------------------------------- plumbing
 
@@ -271,37 +327,206 @@ class StateDB:
 
     # ---------------------------------------------------------------- labels
 
-    def save_label(self, pair_id, left_id, right_id, decision, reason="", reviewer="human"):
+    _SAVE_LABEL_SQL = """INSERT INTO labels
+               (pair_id, left_id, right_id, decision, reason, reviewer, reviewer_id,
+                created_at, updated_at)
+           VALUES(?,?,?,?,?,?,?,?,?)
+           ON CONFLICT(pair_id) DO UPDATE SET
+               left_id=excluded.left_id,
+               right_id=excluded.right_id,
+               decision=excluded.decision,
+               reason=excluded.reason,
+               reviewer=excluded.reviewer,
+               reviewer_id=excluded.reviewer_id,
+               updated_at=excluded.updated_at"""
+
+    def save_label(
+        self, pair_id, left_id, right_id, decision, reason="", reviewer="human", reviewer_id=None
+    ):
         now = _now()
-        self._write(
-            """INSERT INTO labels
-                   (pair_id, left_id, right_id, decision, reason, reviewer, created_at, updated_at)
-               VALUES(?,?,?,?,?,?,?,?)
-               ON CONFLICT(pair_id) DO UPDATE SET
-                   left_id=excluded.left_id,
-                   right_id=excluded.right_id,
-                   decision=excluded.decision,
-                   reason=excluded.reason,
-                   reviewer=excluded.reviewer,
-                   updated_at=excluded.updated_at""",
-            (pair_id, left_id, right_id, decision, reason, reviewer, now, now),
-        )
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    self._SAVE_LABEL_SQL,
+                    (pair_id, left_id, right_id, decision, reason, reviewer, reviewer_id, now, now),
+                )
+                # The pair is decided, so the lease has served its purpose. Left in place
+                # it would keep counting against the batch and block the top-up. Same
+                # transaction as the insert: a crash between the two would otherwise
+                # leave a labelled pair reserved until it expired.
+                self._conn.execute("DELETE FROM review_leases WHERE pair_id = ?", (pair_id,))
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
         return pair_id
 
-    def delete_label(self, pair_id):
+    def record_decision(
+        self, pair_id, left_id, right_id, decision, reason, reviewer, reviewer_id
+    ):
+        """Save a decision unless somebody else already made one. Atomic.
+
+        Returns (saved, owner) where owner names the existing reviewer on a refusal.
+
+        Checking `label_reviewer()` and then writing would be a check-then-act race:
+        two reviewers reaching the same pair at the same moment both read "unlabelled",
+        both write, and the slower click silently replaces the faster one with no trace
+        that two people ever disagreed. The read and the write happen under one
+        IMMEDIATE transaction so the loser is told, not overwritten.
+        """
+        now = _now()
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                rows = self._conn.execute(
+                    "SELECT reviewer, reviewer_id FROM labels WHERE pair_id = ?", (pair_id,)
+                ).fetchall()
+                if rows and rows[0]["reviewer_id"] and rows[0]["reviewer_id"] != reviewer_id:
+                    self._conn.rollback()
+                    return False, rows[0]["reviewer"]
+                self._conn.execute(
+                    self._SAVE_LABEL_SQL,
+                    (pair_id, left_id, right_id, decision, reason, reviewer, reviewer_id, now, now),
+                )
+                self._conn.execute("DELETE FROM review_leases WHERE pair_id = ?", (pair_id,))
+                self._conn.commit()
+                return True, reviewer
+            except Exception:
+                self._conn.rollback()
+                raise
+
+    def delete_label(self, pair_id, reviewer_id=None):
         """Undo a decision. Returns True if a label was actually removed.
 
         Labelling is a keyboard-speed activity and a misfire is a data error that
         outlives the session -- labels override the pipeline on the next run. Without
         an undo the only remedy is re-labelling from memory, which is worse.
+
+        Passing `reviewer_id` scopes the undo to that reviewer's own decisions, so one
+        person's stray keystroke cannot erase another's work.
         """
         with self._lock:
-            cursor = self._conn.execute("DELETE FROM labels WHERE pair_id = ?", (pair_id,))
+            if reviewer_id is None:
+                cursor = self._conn.execute("DELETE FROM labels WHERE pair_id = ?", (pair_id,))
+            else:
+                cursor = self._conn.execute(
+                    "DELETE FROM labels WHERE pair_id = ? AND "
+                    "(reviewer_id = ? OR reviewer_id IS NULL)",
+                    (pair_id, reviewer_id),
+                )
             return cursor.rowcount > 0
 
     def load_labels(self):
         rows = self._query(f"SELECT {', '.join(_LABEL_FIELDS)} FROM labels")
         return {row["pair_id"]: dict(row) for row in rows}
+
+    def label_owner(self, pair_id):
+        """(reviewer, reviewer_id) for a decided pair, or (None, None)."""
+        rows = self._query(
+            "SELECT reviewer, reviewer_id FROM labels WHERE pair_id = ?", (pair_id,)
+        )
+        return (rows[0]["reviewer"], rows[0]["reviewer_id"]) if rows else (None, None)
+
+    # ---------------------------------------------------------------- leases
+
+    def lease_review_batch(self, reviewer_id, reviewer="", limit=25, ttl_minutes=45):
+        """Hand one reviewer a private slice of the unlabelled queue.
+
+        Keyed on the opaque per-browser `reviewer_id`, not the display name: names are
+        client-supplied and two people who both type "Ahmed" must still get disjoint
+        work.
+
+        Returns their existing live lease first and only tops it up with fresh pairs,
+        so a page refresh resumes the same batch instead of abandoning it and skipping
+        ahead. Selection and insertion happen inside one IMMEDIATE transaction: two
+        reviewers hitting this at the same instant must not be handed the same rows.
+        """
+        now = _now()
+        expires = (datetime.now(timezone.utc) + timedelta(minutes=ttl_minutes)).isoformat(
+            timespec="seconds"
+        )
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute("DELETE FROM review_leases WHERE expires_at < ?", (now,))
+                # A lease on a pair somebody has since labelled is dead weight; drop it
+                # so the row is not counted against the reviewer's batch size.
+                self._conn.execute(
+                    "DELETE FROM review_leases WHERE pair_id IN (SELECT pair_id FROM labels)"
+                )
+                held = [
+                    row["pair_id"]
+                    for row in self._conn.execute(
+                        "SELECT pair_id FROM review_leases WHERE reviewer_id = ?", (reviewer_id,)
+                    ).fetchall()
+                ]
+                shortfall = max(0, limit - len(held))
+                if shortfall:
+                    fresh = self._conn.execute(
+                        "SELECT q.pair_id FROM review_queue q "
+                        "LEFT JOIN labels l ON l.pair_id = q.pair_id "
+                        "LEFT JOIN review_leases v ON v.pair_id = q.pair_id "
+                        "WHERE l.pair_id IS NULL AND v.pair_id IS NULL "
+                        "ORDER BY q.rule_confidence DESC, q.id ASC LIMIT ?",
+                        (shortfall,),
+                    ).fetchall()
+                    self._conn.executemany(
+                        "INSERT OR REPLACE INTO review_leases"
+                        "(pair_id, reviewer_id, reviewer, expires_at) VALUES(?,?,?,?)",
+                        [(row["pair_id"], reviewer_id, reviewer, expires) for row in fresh],
+                    )
+                    held.extend(row["pair_id"] for row in fresh)
+                else:
+                    self._conn.execute(
+                        "UPDATE review_leases SET expires_at = ?, reviewer = ? "
+                        "WHERE reviewer_id = ?",
+                        (expires, reviewer, reviewer_id),
+                    )
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
+        if not held:
+            return []
+        placeholders = ",".join("?" * len(held))
+        rows = self._query(
+            "SELECT pair_id, payload_json FROM review_queue "
+            f"WHERE pair_id IN ({placeholders}) ORDER BY rule_confidence DESC, id ASC",
+            held,
+        )
+        items = []
+        for row in rows:
+            item = loads(row["payload_json"])
+            item["label"] = None  # leased rows are unlabelled by construction
+            items.append(item)
+        return items
+
+    def release_lease(self, pair_id, reviewer_id=None):
+        """Give a pair back to the pool. Skipping should not park it for 45 minutes."""
+        if reviewer_id is None:
+            self._write("DELETE FROM review_leases WHERE pair_id = ?", (pair_id,))
+        else:
+            self._write(
+                "DELETE FROM review_leases WHERE pair_id = ? AND reviewer_id = ?",
+                (pair_id, reviewer_id),
+            )
+
+    def lease_stats(self):
+        rows = self._query(
+            "SELECT COALESCE(reviewer, reviewer_id) AS reviewer, COUNT(*) AS n "
+            "FROM review_leases WHERE expires_at >= ? GROUP BY 1 ORDER BY n DESC",
+            (_now(),),
+        )
+        return [dict(row) for row in rows]
+
+    def reviewer_leaderboard(self):
+        """Labels per reviewer -- the point of naming them in the first place."""
+        rows = self._query(
+            "SELECT COALESCE(reviewer, '?') AS reviewer, COUNT(*) AS n, "
+            "MAX(updated_at) AS last_at FROM labels GROUP BY reviewer ORDER BY n DESC"
+        )
+        return [dict(row) for row in rows]
 
     # ---------------------------------------------------------------- ground truth
 
@@ -443,6 +668,8 @@ class StateDB:
                 self._conn.rollback()
                 raise
             self._conn.commit()
+            # The facet breakdowns describe the queue that was just replaced.
+            self._facet_cache = None
         return len(rows), displaced
 
     def query_review_queue(self, offset=0, limit=50, shop=None, reason=None, band=None, labeled=None):
@@ -492,24 +719,57 @@ class StateDB:
             items.append(item)
         return items, total
 
+    def review_queue_counts(self):
+        """Just the two numbers the progress bar needs.
+
+        Split out from `review_queue_stats` because it runs on every batch handout.
+        The facet scans in the full version cost ~100ms on the 159k-row queue, and
+        every reviewer waits behind every other one holding the write lock for them.
+        """
+        return {
+            "total": int(self._query("SELECT COUNT(*) AS n FROM review_queue")[0]["n"]),
+            "labeled": int(
+                self._query(
+                    "SELECT COUNT(*) AS n FROM review_queue q JOIN labels l ON l.pair_id = q.pair_id"
+                )[0]["n"]
+            ),
+        }
+
+    def _queue_facets(self):
+        """Reason and shop breakdowns, memoised.
+
+        These aggregate the whole queue -- the shop breakdown scans it twice through a
+        UNION ALL -- but they depend only on which rows are IN the queue, and that
+        changes exactly once per pipeline run. Recomputing them per request made the
+        stats panel the slowest thing in the app under concurrency.
+        """
+        with self._lock:
+            if self._facet_cache is None:
+                self._facet_cache = {
+                    "reasons": [
+                        dict(row)
+                        for row in self._query(
+                            "SELECT review_reason AS reason, COUNT(*) AS n FROM review_queue "
+                            "GROUP BY review_reason ORDER BY n DESC"
+                        )
+                    ],
+                    "shops": [
+                        dict(row)
+                        for row in self._query(
+                            "SELECT shop, COUNT(*) AS n FROM ("
+                            "  SELECT left_shop AS shop FROM review_queue"
+                            "  UNION ALL"
+                            "  SELECT right_shop AS shop FROM review_queue"
+                            ") GROUP BY shop ORDER BY n DESC"
+                        )
+                    ],
+                }
+            return self._facet_cache
+
     def review_queue_stats(self):
-        total = int(self._query("SELECT COUNT(*) AS n FROM review_queue")[0]["n"])
-        labeled = int(
-            self._query(
-                "SELECT COUNT(*) AS n FROM review_queue q JOIN labels l ON l.pair_id = q.pair_id"
-            )[0]["n"]
-        )
-        reasons = self._query(
-            "SELECT review_reason AS reason, COUNT(*) AS n FROM review_queue "
-            "GROUP BY review_reason ORDER BY n DESC"
-        )
-        shops = self._query(
-            "SELECT shop, COUNT(*) AS n FROM ("
-            "  SELECT left_shop AS shop FROM review_queue"
-            "  UNION ALL"
-            "  SELECT right_shop AS shop FROM review_queue"
-            ") GROUP BY shop ORDER BY n DESC"
-        )
+        counts = self.review_queue_counts()
+        total, labeled = counts["total"], counts["labeled"]
+        facets = self._queue_facets()
         decisions = self._query(
             "SELECT decision, COUNT(*) AS n FROM labels GROUP BY decision ORDER BY n DESC"
         )
@@ -520,8 +780,8 @@ class StateDB:
         return {
             "total": total,
             "labeled": labeled,
-            "reasons": [dict(row) for row in reasons],
-            "shops": [dict(row) for row in shops],
+            "reasons": facets["reasons"],
+            "shops": facets["shops"],
             "decisions": [dict(row) for row in decisions],
             "throughput": [dict(row) for row in throughput],
         }

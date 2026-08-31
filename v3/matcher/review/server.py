@@ -6,12 +6,13 @@ from itertools import combinations
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from ..state.db import LABEL_DECISIONS, StateDB
 from ..util import pair_id, read_json
+from .identity import NAME_COOKIE, Identity, normalise_name
 
 STATIC_DIR = Path(__file__).parent / "static"
 MAX_SPLIT_EDGES = 300
@@ -23,7 +24,10 @@ class LabelRequest(BaseModel):
     right_id: str
     decision: str
     reason: str = ""
-    reviewer: str = "human"
+
+
+class NameRequest(BaseModel):
+    reviewer: str
 
 
 def create_app(cfg):
@@ -49,9 +53,42 @@ def create_app(cfg):
             clusters_cache["mtime"] = mtime
         return clusters_cache["clusters"]
 
+    @app.middleware("http")
+    async def attach_identity(request: Request, call_next):
+        """Give every browser a stable id on its first request.
+
+        There is no sign-in, but the queue is handed out in reserved batches and a
+        batch has to belong to somebody. Without this, every visitor is the same
+        anonymous reviewer, is handed the same pairs, and the whole team labels the
+        same rows -- which is the failure this is here to prevent.
+        """
+        identity = Identity.of(request)
+        request.state.identity = identity
+        return identity.attach(await call_next(request))
+
     @app.get("/")
     def index():
         return FileResponse(STATIC_DIR / "index.html")
+
+    # ------------------------------------------------ identity
+
+    @app.get("/api/me")
+    def me(request: Request):
+        identity = request.state.identity
+        return {
+            "reviewer": identity.name,
+            "reviewer_id": identity.session_id,
+            "named": normalise_name(request.cookies.get(NAME_COOKIE)) is not None,
+        }
+
+    @app.post("/api/me")
+    def set_name(body: NameRequest, request: Request, response: Response):
+        """Record a display name. Cosmetic -- the lease lane is the session id."""
+        name = normalise_name(body.reviewer)
+        if not name:
+            raise HTTPException(400, "2-32 characters: letters, digits, spaces, . _ - or '")
+        response.set_cookie(NAME_COOKIE, name, max_age=180 * 24 * 3600, samesite="lax")
+        return {"ok": True, "reviewer": name}
 
     # ------------------------------------------------ queue (paginated)
 
@@ -75,6 +112,36 @@ def create_app(cfg):
         )
         return {"items": items, "total": total, "offset": offset, "limit": limit}
 
+    @app.get("/api/queue/next")
+    def queue_next(request: Request):
+        """A slice of the queue reserved for this reviewer alone.
+
+        Focus mode reads from here rather than `/api/queue?offset=0`, which serves
+        every reviewer the identical head of the same list: two browsers open side by
+        side get the same card, and whoever clicks second overwrites the first.
+        """
+        identity = request.state.identity
+        items = db.lease_review_batch(
+            identity.session_id,
+            identity.name,
+            limit=cfg.review.lease_size,
+            ttl_minutes=cfg.review.lease_minutes,
+        )
+        counts = db.review_queue_counts()
+        return {
+            "items": items,
+            "reviewer": identity.name,
+            "remaining": counts["total"] - counts["labeled"],
+            "total": counts["total"],
+            "labeled": counts["labeled"],
+        }
+
+    @app.post("/api/queue/release/{pair_id:path}")
+    def queue_release(pair_id: str, request: Request):
+        """Hand a pair back unlabelled so somebody else can take it."""
+        db.release_lease(pair_id, request.state.identity.session_id)
+        return {"ok": True}
+
     @app.get("/api/queue/facets")
     def queue_facets():
         stats = db.review_queue_stats()
@@ -86,24 +153,46 @@ def create_app(cfg):
         }
 
     @app.post("/api/label")
-    def label(request: LabelRequest):
-        if request.decision not in LABEL_DECISIONS:
+    def label(body: LabelRequest, request: Request):
+        if body.decision not in LABEL_DECISIONS:
             raise HTTPException(400, f"decision must be one of {sorted(LABEL_DECISIONS)}")
-        db.save_label(
-            request.pair_id,
-            request.left_id,
-            request.right_id,
-            request.decision,
-            request.reason,
-            request.reviewer,
+        identity = request.state.identity
+        # One atomic write. Reading the existing owner and then inserting would be a
+        # check-then-act race: two reviewers landing on the same pair both see it
+        # unlabelled, both write, and the slower click silently replaces the faster
+        # one -- the disagreement vanishes and the loser is told "ok".
+        saved, owner = db.record_decision(
+            body.pair_id,
+            body.left_id,
+            body.right_id,
+            body.decision,
+            body.reason,
+            identity.name,
+            identity.session_id,
         )
-        return {"ok": True}
+        if not saved:
+            raise HTTPException(409, f"Already decided by {owner} — your label was not saved")
+        if body.decision == "skip":
+            # Skip means "not me", not "nobody, ever": hand it back to the pool so it
+            # reaches a different reviewer instead of becoming a permanent tombstone.
+            db.release_lease(body.pair_id)
+        return {"ok": True, "reviewer": identity.name}
 
     @app.delete("/api/label/{pair_id:path}")
-    def unlabel(pair_id: str):
+    def unlabel(pair_id: str, request: Request):
         """Undo. Labels override the pipeline on the next run, so a keyboard misfire
-        is a durable data error unless it can be taken back."""
-        return {"ok": True, "removed": db.delete_label(pair_id)}
+        is a durable data error unless it can be taken back.
+
+        Scoped to your own decisions: an undo that reached across reviewers would be a
+        way to quietly delete someone else's afternoon.
+        """
+        owner, owner_id = db.label_owner(pair_id)
+        if owner is None:
+            return {"ok": True, "removed": False}
+        identity = request.state.identity
+        if owner_id and owner_id != identity.session_id:
+            raise HTTPException(403, f"That decision belongs to {owner}")
+        return {"ok": True, "removed": db.delete_label(pair_id, identity.session_id)}
 
     # ------------------------------------------------ ground truth
 
@@ -173,11 +262,13 @@ def create_app(cfg):
         raise HTTPException(404, "cluster not found")
 
     @app.post("/api/clusters/{cluster_id}/split")
-    def split_cluster(cluster_id: str):
+    def split_cluster(cluster_id: str, request: Request):
         """Mark a bad cluster: reject labels for every cross-shop member pair.
 
         The next pipeline run applies these labels in routing, dissolving the cluster.
         """
+        reviewer = request.state.identity.name
+        reviewer_id = request.state.identity.session_id
         target = None
         for cluster in load_clusters():
             if cluster.get("cluster_id") == cluster_id:
@@ -205,7 +296,8 @@ def create_app(cfg):
                 right,
                 "reject",
                 f"cluster split: {cluster_id}",
-                "human:split",
+                f"{reviewer}:split",
+                reviewer_id,
             )
             created += 1
         # Truncation has to be reported, not just applied. Rejecting a SUBSET of a clique
@@ -237,7 +329,12 @@ def create_app(cfg):
         queue_stats = db.review_queue_stats()
         summary_path = cfg.output_root / "latest" / "run_summary.json"
         run_summary = read_json(summary_path) if summary_path.exists() else {}
-        return {"queue": queue_stats, "run": run_summary}
+        return {
+            "queue": queue_stats,
+            "run": run_summary,
+            "reviewers": db.reviewer_leaderboard(),
+            "active": db.lease_stats(),
+        }
 
     @app.get("/api/summary")
     def summary():
@@ -251,3 +348,4 @@ def serve(cfg, host="127.0.0.1", port=8090):
     app = create_app(cfg)
     print(f"Review UI: http://{host}:{port}  (Ctrl+C to stop)")
     uvicorn.run(app, host=host, port=port, log_level="warning")
+

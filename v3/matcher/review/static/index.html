@@ -31,6 +31,11 @@
   nav button.active { color: var(--text); background: var(--panel3); border-color: var(--border); }
   .spacer { margin-left: auto; }
   #headline { color: var(--dim); font-size: 12.5px; display: flex; gap: 14px; align-items: center; }
+  .whoami { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+  .whoami button.ghost { background: none; border: 1px solid var(--border); color: var(--dim);
+                         padding: 5px 11px; border-radius: 8px; cursor: pointer;
+                         font-size: 12px; font-family: inherit; }
+  .whoami button.ghost:hover { color: var(--text); background: var(--panel2); }
   #headline b { color: var(--text); }
 
   main { max-width: 1180px; margin: 0 auto; padding: 20px 20px 90px; }
@@ -163,6 +168,7 @@
   </nav>
   <div class="spacer"></div>
   <div id="headline"></div>
+  <div id="whoami" class="whoami"></div>
 </header>
 <main>
 
@@ -273,6 +279,9 @@
     <table><thead><tr><th>Decision</th><th>Count</th></tr></thead><tbody id="stat-decisions"></tbody></table>
     <h2>Throughput (last 14 days)</h2>
     <table><thead><tr><th>Day</th><th>Labels</th></tr></thead><tbody id="stat-throughput"></tbody></table>
+    <h2>Reviewers</h2>
+    <table><thead><tr><th>Reviewer</th><th>Labels</th><th>Reserved now</th><th>Last activity</th></tr></thead>
+      <tbody id="stat-reviewers"></tbody></table>
   </section>
 </main>
 <div id="modal-root"></div>
@@ -282,8 +291,10 @@
 "use strict";
 const state = {
   tab: "focus",
-  focus: { buffer: [], index: 0, total: 0, done: 0, loading: false },
+  focus: { buffer: [], index: 0, remaining: 0, queueTotal: 0, labeled: 0,
+           done: 0, reserved: true, loading: false },
   truth: { buffer: [], index: 0, total: 0, done: 0, loading: false },
+  me: { reviewer: "", reviewer_id: "", named: false },
   queue: { offset: 0, limit: 25, total: 0 },
   clusters: { offset: 0, limit: 30, total: 0 },
   session: { count: 0, startedAt: Date.now() },
@@ -296,19 +307,25 @@ const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString());
 const pct = (n) => (n == null ? "—" : (Number(n) * 100).toFixed(0) + "%");
 const money = (n) => (n == null ? "—" : Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 }));
 
+// A rejected request has to say so out loud. Silently swallowing one means a reviewer
+// keeps pressing keys against a dead session and loses the whole batch of decisions
+// they thought they were making.
+async function handle(response) {
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error((body && body.detail) || `${response.status} ${response.statusText}`);
+  }
+  return response.json();
+}
 async function api(path) {
-  const r = await fetch(path);
-  if (!r.ok) throw new Error(await r.text());
-  return r.json();
+  return handle(await fetch(path));
 }
 async function send(path, method = "POST", body = null) {
-  const r = await fetch(path, {
+  return handle(await fetch(path, {
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : null,
-  });
-  if (!r.ok) throw new Error(await r.text());
-  return r.json();
+  }));
 }
 function toast(message, undoFn) {
   const root = $("#toast-root");
@@ -415,10 +432,11 @@ function pairHtml(item, big) {
 }
 
 // ---------------- labelling
+// `reviewer` is not sent: the server reads it from the signed session cookie, so a
+// decision can only ever be attributed to the person who actually made it.
 async function applyLabel(item, decision, mode) {
   await send("/api/label", "POST", {
-    pair_id: item.pair_id, left_id: item.left.id, right_id: item.right.id,
-    decision, reviewer: "human",
+    pair_id: item.pair_id, left_id: item.left.id, right_id: item.right.id, decision,
   });
   state.lastLabel = { item, mode };
   state.session.count += 1;
@@ -428,10 +446,15 @@ async function applyLabel(item, decision, mode) {
 async function undoLast() {
   if (!state.lastLabel) return toast("Nothing to undo");
   const { item, mode } = state.lastLabel;
-  await send("/api/label/" + encodeURIComponent(item.pair_id), "DELETE");
+  try {
+    await send("/api/label/" + encodeURIComponent(item.pair_id), "DELETE");
+  } catch (err) {
+    return toast(`Not undone — ${err.message}`);
+  }
   state.lastLabel = null;
   state.session.count = Math.max(0, state.session.count - 1);
   const view = state[mode];
+  if (mode === "focus") view.remaining += 1;
   // Step back onto the pair that was just undone rather than merely deleting the row,
   // so the correction can be made immediately instead of hunted down later.
   view.index = Math.max(0, view.index - 1);
@@ -455,16 +478,33 @@ function focusParams(offset, limit) {
   return p;
 }
 
+function focusFiltered() {
+  return ["ff-reason", "ff-shop", "ff-band"].some((id) => $("#" + id).value);
+}
+
 async function loadFocus(reset) {
   if (state.focus.loading) return;
   state.focus.loading = true;
   try {
     if (reset) { state.focus.buffer = []; state.focus.index = 0; state.focus.done = 0; }
-    // Always page from 0: labelled pairs leave the `labeled=no` result set, so a growing
-    // offset would skip over the very pairs that slid down into it.
-    const data = await api("/api/queue?" + focusParams(0, 40));
-    state.focus.buffer = data.items;
-    state.focus.total = data.total;
+    // Unfiltered focus mode pulls a *leased* batch: pairs reserved for this reviewer
+    // alone. Serving everyone `offset=0` of one shared list means N reviewers grind
+    // through the same N pairs and the queue drains at 1/N of the apparent rate.
+    // Filtering is a deliberate escape hatch from that and cannot be reserved, so it
+    // says so rather than quietly overlapping.
+    if (focusFiltered()) {
+      const data = await api("/api/queue?" + focusParams(0, 40));
+      state.focus.buffer = data.items;
+      state.focus.remaining = data.total;
+      state.focus.reserved = false;
+    } else {
+      const data = await api("/api/queue/next");
+      state.focus.buffer = data.items;
+      state.focus.remaining = data.remaining;
+      state.focus.queueTotal = data.total;
+      state.focus.labeled = data.labeled;
+      state.focus.reserved = true;
+    }
     state.focus.index = 0;
   } finally {
     state.focus.loading = false;
@@ -475,15 +515,21 @@ async function loadFocus(reset) {
 function renderFocus() {
   const view = state.focus;
   const item = view.buffer[view.index];
-  $("#ff-rate").textContent = sessionRate() || `${fmt(view.total)} unlabeled`;
-  const remaining = Math.max(0, view.total - view.done);
-  $("#focus-count").textContent = `${fmt(remaining)} left · ${fmt(state.session.count)} done this session`;
-  $("#focus-bar").style.width = view.total ? `${(view.done / view.total) * 100}%` : "0%";
+  const badge = view.reserved ? "reserved for you" : "filtered — shared with other reviewers";
+  $("#ff-rate").textContent = sessionRate() || `${fmt(view.remaining)} left · ${badge}`;
+  $("#focus-count").textContent =
+    `${fmt(view.remaining)} left · ${fmt(state.session.count)} done this session`;
+  // Progress is queue-wide (everyone's labels over the whole queue), not this session's
+  // count over the shrinking unlabelled remainder -- that ratio reaches 100% when the
+  // queue is half done, because the numerator rises as the denominator falls.
+  const done = view.queueTotal ? view.labeled + state.session.count : 0;
+  $("#focus-bar").style.width =
+    view.queueTotal ? `${Math.min(100, (done / view.queueTotal) * 100).toFixed(2)}%` : "0%";
   if (!item) {
-    $("#focus-card").innerHTML = view.total
+    $("#focus-card").innerHTML = view.remaining
       ? '<div class="empty">Loading…</div>'
-      : '<div class="empty">Queue is empty for this filter. 🎉</div>';
-    if (view.total && !view.loading) loadFocus(false);
+      : '<div class="empty">Nothing left in this queue. 🎉</div>';
+    if (view.remaining && !view.loading) loadFocus(false);
     return;
   }
   $("#focus-card").innerHTML = pairHtml(item, true);
@@ -493,7 +539,14 @@ function renderFocus() {
 function wireActions(root, item, mode) {
   root.querySelectorAll("[data-decision]").forEach((button) => {
     button.onclick = async () => {
-      await applyLabel(item, button.dataset.decision, mode);
+      // Advance only if the save actually landed. Advancing first means a 409 or a
+      // dropped connection leaves the pair undecided while the reviewer believes
+      // they decided it, and nothing ever tells them otherwise.
+      try {
+        await applyLabel(item, button.dataset.decision, mode);
+      } catch (err) {
+        return toast(`Not saved — ${err.message}`);
+      }
       advance(mode);
     };
   });
@@ -514,6 +567,7 @@ function advance(mode) {
   view.index += 1;
   view.done += 1;
   if (mode === "focus") {
+    view.remaining = Math.max(0, view.remaining - 1);
     if (view.index >= view.buffer.length - 3) loadFocus(false);
     else renderFocus();
   } else {
@@ -625,10 +679,43 @@ async function loadFacets() {
 async function loadHeadline() {
   const facets = await api("/api/queue/facets");
   const remaining = facets.total - facets.labeled;
+  state.focus.queueTotal = facets.total;
+  state.focus.labeled = facets.labeled;
   $("#headline").innerHTML =
     `<span><b>${fmt(facets.labeled)}</b> / ${fmt(facets.total)} labeled</span>` +
     `<span><b>${fmt(remaining)}</b> left</span>` +
     (sessionRate() ? `<span>${esc(sessionRate())}</span>` : "");
+}
+
+async function loadMe() {
+  state.me = await api("/api/me");
+  renderWhoami();
+  // Anyone can label without ceremony, but an unnamed reviewer shows up in the audit
+  // trail as "reviewer-4f2a1c", which is useless when you want to ask someone about a
+  // decision. Ask once, never block on it.
+  if (!state.me.named) promptForName();
+}
+
+function renderWhoami() {
+  $("#whoami").innerHTML =
+    `<span class="pill">${esc(state.me.reviewer)}</span>` +
+    '<button id="rename" class="ghost">Change name</button>';
+  $("#rename").onclick = () => promptForName();
+}
+
+async function promptForName() {
+  const typed = window.prompt(
+    "Your name — recorded on every decision you make, so the team knows whose " +
+    "judgement a match reflects.", state.me.named ? state.me.reviewer : "");
+  if (typed === null) return;
+  try {
+    const res = await send("/api/me", "POST", { reviewer: typed });
+    state.me.reviewer = res.reviewer;
+    state.me.named = true;
+    renderWhoami();
+  } catch (err) {
+    toast(`Name not saved — ${err.message}`);
+  }
 }
 
 async function loadQueue() {
@@ -722,7 +809,12 @@ async function openCluster(id) {
 function closeModal() { $("#modal-root").innerHTML = ""; }
 async function splitCluster(id) {
   if (!confirm("Create reject labels for every cross-shop pair in this cluster?")) return;
-  const res = await send("/api/clusters/" + encodeURIComponent(id) + "/split");
+  let res;
+  try {
+    res = await send("/api/clusters/" + encodeURIComponent(id) + "/split");
+  } catch (err) {
+    return toast(`Split failed — ${err.message}`);
+  }
   // Don't promise a dissolve the server said it could not deliver: a partially rejected
   // clique re-merges through the pairs that were never labelled.
   toast(res.truncated
@@ -759,6 +851,12 @@ async function loadStats() {
   $("#stat-reasons").innerHTML = rows(q.reasons, ["reason", "n"]);
   $("#stat-decisions").innerHTML = rows(q.decisions, ["decision", "n"]);
   $("#stat-throughput").innerHTML = rows(q.throughput, ["day", "n"]);
+  const active = new Map((data.active || []).map((a) => [a.reviewer, a.n]));
+  $("#stat-reviewers").innerHTML = (data.reviewers || []).map((r) =>
+    `<tr><td>${esc(r.reviewer)}</td><td>${fmt(r.n)}</td>` +
+    `<td>${active.has(r.reviewer) ? fmt(active.get(r.reviewer)) + " open" : "—"}</td>` +
+    `<td class="muted">${esc((r.last_at || "").replace("T", " ").slice(0, 16))}</td></tr>`
+  ).join("") || '<tr><td colspan="4">No labels yet.</td></tr>';
 }
 
 // ---------------- tabs
@@ -771,8 +869,13 @@ document.querySelectorAll("nav button").forEach((button) => (button.onclick = ()
      clusters: loadClusters, stats: loadStats }[state.tab])();
 }));
 
-loadFacets().then(() => loadFocus(true));
-loadHeadline();
+// Identity first: the split button and the header both depend on knowing who this is,
+// and an unauthenticated load needs to bounce to /login before anything else renders.
+loadMe()
+  .then(() => loadHeadline())
+  .then(() => loadFacets())
+  .then(() => loadFocus(true))
+  .catch((err) => toast(`Could not start — ${err.message}`));
 </script>
 </body>
 </html>

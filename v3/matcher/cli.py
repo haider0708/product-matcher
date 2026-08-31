@@ -235,5 +235,59 @@ def export_labels(
         console.print(f"Exported {path}")
 
 
+@app.command("review-bundle")
+def review_bundle(
+    config: str = typer.Option(None, "--config", "-c"),
+    out: str = typer.Option("dist/review", "--out", help="Staging directory for the bundle."),
+):
+    """Stage the review app's data for a review host: queue DB plus cluster JSON."""
+    from .config import load_config
+    from .review.sync import stage_bundle
+
+    cfg = load_config(config)
+    report = stage_bundle(cfg, cfg.resolve(out))
+    mb = 1024 * 1024
+    console.print(f"[bold]{report['staging']}[/bold]")
+    console.print(
+        f"  state/review.sqlite  {report['bytes'] / mb:>8,.1f} MB "
+        f"(from {report['source_bytes'] / mb:,.1f} MB)"
+    )
+    for name, size in report["outputs"]:
+        console.print(f"  output/latest/{name:<22} {size / mb:>8,.1f} MB")
+    console.print("  kept: " + ", ".join(f"{t} {n:,}" for t, n in report["kept"].items()))
+    console.print("  dropped: " + ", ".join(f"{t} {n:,}" for t, n in report["dropped"]))
+
+
+@app.command("review-import")
+def review_import(
+    incoming: str = typer.Argument(..., help="Review DB brought back from the review host."),
+    config: str = typer.Option(None, "--config", "-c"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Report the merge without writing."),
+):
+    """Merge reviewer decisions from a review host back into the local state DB."""
+    from .config import load_config
+    from .review.sync import import_labels
+
+    cfg = load_config(config)
+    report = import_labels(cfg.state_db_path, incoming, apply=not dry_run)
+    verb = "would import" if dry_run else "imported"
+    console.print(
+        f"{report['incoming_total']:,} incoming - {verb} {report['would_import']:,}, "
+        f"{report['already_present']:,} already identical, "
+        f"{len(report['conflicts']):,} conflicting"
+    )
+    for conflict in report["conflicts"][:20]:
+        console.print(
+            f"  [yellow]{conflict['pair_id']}[/yellow]: "
+            f"local {conflict['local']['decision']} ({conflict['local']['reviewer']}) vs "
+            f"incoming {conflict['incoming']['decision']} ({conflict['incoming']['reviewer']})"
+        )
+    if report["conflicts"]:
+        console.print(
+            "[yellow]Conflicts were left as-is: the local decision stands. "
+            "Settle them in the review UI.[/yellow]"
+        )
+
+
 if __name__ == "__main__":
     app()
