@@ -176,6 +176,15 @@ CREATE TABLE IF NOT EXISTS review_skips (
     PRIMARY KEY (pair_id, reviewer_id)
 );
 CREATE INDEX IF NOT EXISTS idx_skips_reviewer ON review_skips(reviewer_id);
+
+-- A withdrawn decision has to travel. Import only ever adds rows, so without a record
+-- that a label was deleted on the review host, an undo there never reaches the pipeline
+-- and the decision the reviewer explicitly took back is still applied on the next run.
+CREATE TABLE IF NOT EXISTS label_deletions (
+    pair_id     TEXT PRIMARY KEY,
+    reviewer_id TEXT,
+    deleted_at  TEXT NOT NULL
+);
 """
 
 SCHEMA += _LEASE_SCHEMA
@@ -396,11 +405,55 @@ class StateDB:
                 # transaction as the insert: a crash between the two would otherwise
                 # leave a labelled pair reserved until it expired.
                 self._conn.execute("DELETE FROM review_leases WHERE pair_id = ?", (pair_id,))
+                # Deciding again supersedes an earlier undo of this pair; a retraction
+                # left behind would delete the new decision on the next import.
+                self._conn.execute("DELETE FROM label_deletions WHERE pair_id = ?", (pair_id,))
                 self._conn.commit()
             except Exception:
                 self._conn.rollback()
                 raise
         return pair_id
+
+    def save_labels_unless_owned(self, rows, reviewer, reviewer_id):
+        """Bulk-write labels, leaving other people's decisions alone.
+
+        `save_label` is an unconditional upsert, which is right for one reviewer acting
+        on one pair they are looking at. A cluster split writes up to MAX_SPLIT_EDGES of
+        them in one click, sight unseen, so the same upsert silently replaced considered
+        verdicts by other reviewers -- flipping the decision and re-crediting it to the
+        splitter, with nothing in the response to say it had happened.
+
+        `rows` is (pair_id, left_id, right_id, decision, reason). Returns
+        (written, blocked): blocked pairs belong to somebody else and were not touched.
+        """
+        now = _now()
+        written, blocked = 0, []
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                for pair, left, right, decision, reason in rows:
+                    owner = self._conn.execute(
+                        "SELECT reviewer, reviewer_id FROM labels WHERE pair_id = ?", (pair,)
+                    ).fetchone()
+                    if owner and owner["reviewer_id"] and owner["reviewer_id"] != reviewer_id:
+                        blocked.append({"pair_id": pair, "owner": owner["reviewer"]})
+                        continue
+                    self._conn.execute(
+                        self._SAVE_LABEL_SQL,
+                        (pair, left, right, decision, reason, reviewer, reviewer_id, now, now),
+                    )
+                    self._conn.execute(
+                        "DELETE FROM review_leases WHERE pair_id = ?", (pair,)
+                    )
+                    self._conn.execute(
+                        "DELETE FROM label_deletions WHERE pair_id = ?", (pair,)
+                    )
+                    written += 1
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
+        return written, blocked
 
     def record_decision(
         self, pair_id, left_id, right_id, decision, reason, reviewer, reviewer_id
@@ -430,6 +483,7 @@ class StateDB:
                     (pair_id, left_id, right_id, decision, reason, reviewer, reviewer_id, now, now),
                 )
                 self._conn.execute("DELETE FROM review_leases WHERE pair_id = ?", (pair_id,))
+                self._conn.execute("DELETE FROM label_deletions WHERE pair_id = ?", (pair_id,))
                 self._conn.commit()
                 return True, reviewer
             except Exception:
@@ -447,15 +501,33 @@ class StateDB:
         person's stray keystroke cannot erase another's work.
         """
         with self._lock:
-            if reviewer_id is None:
-                cursor = self._conn.execute("DELETE FROM labels WHERE pair_id = ?", (pair_id,))
-            else:
-                cursor = self._conn.execute(
-                    "DELETE FROM labels WHERE pair_id = ? AND "
-                    "(reviewer_id = ? OR reviewer_id IS NULL)",
-                    (pair_id, reviewer_id),
-                )
-            return cursor.rowcount > 0
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                if reviewer_id is None:
+                    cursor = self._conn.execute(
+                        "DELETE FROM labels WHERE pair_id = ?", (pair_id,)
+                    )
+                else:
+                    cursor = self._conn.execute(
+                        "DELETE FROM labels WHERE pair_id = ? AND "
+                        "(reviewer_id = ? OR reviewer_id IS NULL)",
+                        (pair_id, reviewer_id),
+                    )
+                removed = cursor.rowcount > 0
+                if removed:
+                    # Same transaction as the delete: a withdrawal that is not recorded
+                    # cannot travel back to the pipeline, and one recorded without the
+                    # delete would retract a label that is still there.
+                    self._conn.execute(
+                        "INSERT OR REPLACE INTO label_deletions"
+                        "(pair_id, reviewer_id, deleted_at) VALUES(?,?,?)",
+                        (pair_id, reviewer_id, _now()),
+                    )
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
+            return removed
 
     def load_labels(self):
         rows = self._query(f"SELECT {', '.join(_LABEL_FIELDS)} FROM labels")
@@ -527,6 +599,15 @@ class StateDB:
                 self._conn.execute(
                     "DELETE FROM review_leases WHERE pair_id IN (SELECT pair_id FROM labels)"
                 )
+                # Renew before topping up, not only when the batch is already full. A
+                # reviewer working steadily calls this on every top-up, and the pairs
+                # they still hold kept their original 45-minute expiry -- so the ones
+                # they had not reached yet expired underneath them, went to somebody
+                # else, and both people decided the same pair.
+                self._conn.execute(
+                    "UPDATE review_leases SET expires_at = ?, reviewer = ? WHERE reviewer_id = ?",
+                    (expires, reviewer, reviewer_id),
+                )
                 held = [
                     row["pair_id"]
                     for row in self._conn.execute(
@@ -553,12 +634,6 @@ class StateDB:
                         [(row["pair_id"], reviewer_id, reviewer, expires) for row in fresh],
                     )
                     held.extend(row["pair_id"] for row in fresh)
-                else:
-                    self._conn.execute(
-                        "UPDATE review_leases SET expires_at = ?, reviewer = ? "
-                        "WHERE reviewer_id = ?",
-                        (expires, reviewer, reviewer_id),
-                    )
                 self._conn.commit()
             except Exception:
                 self._conn.rollback()
@@ -781,7 +856,15 @@ class StateDB:
             self._facet_cache = None
         return len(rows), displaced
 
-    def query_review_queue(self, offset=0, limit=50, shop=None, reason=None, band=None, labeled=None):
+    def query_review_queue(
+        self, offset=0, limit=50, shop=None, reason=None, band=None, labeled=None, viewer_id=None
+    ):
+        """`viewer_id` marks rows another reviewer currently holds.
+
+        The browse tab is a shared view by design -- filters and paging over the whole
+        queue -- but its cards carry live decision buttons, so without this it invited
+        two people to work the same pair and one of them to be refused on save.
+        """
         where, params = [], []
         if reason:
             where.append("q.review_reason = ?")
@@ -812,12 +895,16 @@ class StateDB:
             )[0]["n"]
         )
         rows = self._query(
-            f"SELECT q.payload_json, {_LABEL_JOIN_SELECT} FROM review_queue q "
-            "LEFT JOIN labels l ON l.pair_id = q.pair_id"
+            f"SELECT q.payload_json, {_LABEL_JOIN_SELECT}, v.reviewer AS lease_reviewer, "
+            "v.reviewer_id AS lease_reviewer_id, v.expires_at AS lease_expires "
+            "FROM review_queue q "
+            "LEFT JOIN labels l ON l.pair_id = q.pair_id "
+            "LEFT JOIN review_leases v ON v.pair_id = q.pair_id"
             + clause
             + " ORDER BY q.rule_confidence DESC, q.id ASC LIMIT ? OFFSET ?",
             [*params, limit, offset],
         )
+        now = _now()
         items = []
         for row in rows:
             item = loads(row["payload_json"])
@@ -825,6 +912,12 @@ class StateDB:
                 item["label"] = None
             else:
                 item["label"] = {name: row[f"label_{name}"] for name in _LABEL_FIELDS}
+            held_by_other = (
+                row["lease_reviewer_id"]
+                and row["lease_reviewer_id"] != viewer_id
+                and (row["lease_expires"] or "") > now
+            )
+            item["reserved_by"] = row["lease_reviewer"] if held_by_other else None
             items.append(item)
         return items, total
 

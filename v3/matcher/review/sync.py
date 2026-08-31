@@ -16,6 +16,8 @@ import shutil
 import sqlite3
 from pathlib import Path
 
+from matcher.state.db import StateDB
+
 # Everything the review app touches: the queue it hands out, the ground-truth sample
 # under its second tab, the decisions, and the reservations that keep reviewers apart.
 REVIEW_TABLES = ("review_queue", "ground_truth", "labels", "review_leases", "review_skips")
@@ -119,6 +121,30 @@ def _fetch_labels(conn):
     }
 
 
+def _fetch_retractions(conn):
+    if not conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='label_deletions'"
+    ).fetchone():
+        return {}
+    return {
+        row["pair_id"]: {"reviewer_id": row["reviewer_id"], "deleted_at": row["deleted_at"]}
+        for row in conn.execute(
+            "SELECT pair_id, reviewer_id, deleted_at FROM label_deletions"
+        )
+    }
+
+
+def _same_reviewer(local, incoming):
+    """Whether both rows were written by the same person.
+
+    Only meaningful when both carry an id: a label from before `reviewer_id` existed
+    has no owner, and treating those as a match would let anyone's import overwrite it.
+    """
+    mine = local.get("reviewer_id")
+    theirs = incoming.get("reviewer_id")
+    return bool(mine) and mine == theirs
+
+
 def import_labels(state_db_path, incoming_path, apply=True):
     """Merge the labels from `incoming_path` into the local state DB.
 
@@ -129,21 +155,32 @@ def import_labels(state_db_path, incoming_path, apply=True):
     incoming = _connect_ro(incoming_path)
     try:
         remote = _fetch_labels(incoming)
+        retractions = _fetch_retractions(incoming)
     finally:
         incoming.close()
+
+    # Bring the local schema up to date before touching it. The production state DB
+    # predates `labels.reviewer_id`, and inserting the full column list into it fails
+    # outright -- the whole team's work bounces off with an OperationalError.
+    StateDB(state_db_path).close()
 
     local_conn = sqlite3.connect(str(state_db_path))
     local_conn.row_factory = sqlite3.Row
     local_conn.execute("PRAGMA busy_timeout=30000")
     try:
         local = _fetch_labels(local_conn)
-        new, identical, conflicts = [], [], []
+        new, updated, identical, conflicts = [], [], [], []
         for pair, row in remote.items():
             existing = local.get(pair)
             if existing is None:
                 new.append(row)
             elif existing["decision"] == row["decision"]:
                 identical.append(pair)
+            elif _same_reviewer(existing, row):
+                # Not a disagreement: one person changed their own mind. Treating it as
+                # a conflict froze the first answer they gave and discarded the
+                # correction, which is the opposite of what they asked for.
+                updated.append(row)
             else:
                 conflicts.append(
                     {
@@ -153,14 +190,38 @@ def import_labels(state_db_path, incoming_path, apply=True):
                     }
                 )
 
-        if apply and new:
+        # A retraction only applies to the local row it supersedes: the same reviewer's,
+        # and only if their undo came after the decision that is stored here.
+        retracted = [
+            pair
+            for pair, entry in retractions.items()
+            if pair in local
+            and _same_reviewer(local[pair], entry)
+            and (local[pair]["updated_at"] or "") <= entry["deleted_at"]
+        ]
+
+        if apply and (new or updated or retracted):
             local_conn.execute("BEGIN IMMEDIATE")
             try:
-                local_conn.executemany(
-                    f"INSERT OR IGNORE INTO labels({', '.join(_LABEL_COLUMNS)}) "
-                    f"VALUES({', '.join('?' * len(_LABEL_COLUMNS))})",
-                    [tuple(row[name] for name in _LABEL_COLUMNS) for row in new],
-                )
+                if new:
+                    local_conn.executemany(
+                        f"INSERT OR IGNORE INTO labels({', '.join(_LABEL_COLUMNS)}) "
+                        f"VALUES({', '.join('?' * len(_LABEL_COLUMNS))})",
+                        [tuple(row[name] for name in _LABEL_COLUMNS) for row in new],
+                    )
+                if updated:
+                    local_conn.executemany(
+                        "UPDATE labels SET decision = ?, reason = ?, reviewer = ?, "
+                        "updated_at = ? WHERE pair_id = ?",
+                        [
+                            (r["decision"], r["reason"], r["reviewer"], r["updated_at"], r["pair_id"])
+                            for r in updated
+                        ],
+                    )
+                if retracted:
+                    local_conn.executemany(
+                        "DELETE FROM labels WHERE pair_id = ?", [(p,) for p in retracted]
+                    )
                 local_conn.commit()
             except Exception:
                 local_conn.rollback()
@@ -172,6 +233,10 @@ def import_labels(state_db_path, incoming_path, apply=True):
         "incoming_total": len(remote),
         "imported": len(new) if apply else 0,
         "would_import": len(new),
+        "updated": len(updated) if apply else 0,
+        "would_update": len(updated),
+        "retracted": len(retracted) if apply else 0,
+        "would_retract": len(retracted),
         "already_present": len(identical),
         "conflicts": conflicts,
         "applied": bool(apply),

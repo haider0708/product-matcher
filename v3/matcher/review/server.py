@@ -128,6 +128,7 @@ def create_app(cfg):
         reason: str = Query(None),
         band: str = Query(None, pattern="^(high|mid|low)$"),
         labeled: str = Query(None, pattern="^(yes|no)$"),
+        request: Request = None,
     ):
         labeled_flag = None if labeled is None else (labeled == "yes")
         items, total = db.query_review_queue(
@@ -137,6 +138,7 @@ def create_app(cfg):
             reason=reason or None,
             band=band,
             labeled=labeled_flag,
+            viewer_id=request.state.identity.session_id if request else None,
         )
         return {"items": items, "total": total, "offset": offset, "limit": limit}
 
@@ -319,38 +321,47 @@ def create_app(cfg):
             for (shop_a, id_a), (shop_b, id_b) in combinations(members, 2)
             if shop_a != shop_b
         ]
-        created = 0
+        rows = []
         for id_a, id_b in cross_shop[:MAX_SPLIT_EDGES]:
             left, right = sorted([id_a, id_b])
-            db.save_label(
-                pair_id(left, right),
-                left,
-                right,
-                "reject",
-                f"cluster split: {cluster_id}",
-                f"{reviewer}:split",
-                reviewer_id,
+            rows.append(
+                (pair_id(left, right), left, right, "reject", f"cluster split: {cluster_id}")
             )
-            created += 1
+        # One click writes up to MAX_SPLIT_EDGES labels for pairs the splitter never
+        # looked at. An unconditional write there would overwrite other reviewers'
+        # considered verdicts and re-credit them to the splitter.
+        created, blocked = db.save_labels_unless_owned(rows, f"{reviewer}:split", reviewer_id)
         # Truncation has to be reported, not just applied. Rejecting a SUBSET of a clique
         # does not dissolve it: the pairs left unlabelled are still accepted edges, and
         # union-find will merge the whole thing back together through them. The reviewer
         # was told "the next run dissolves this cluster" while the opposite happened, and
         # the cap bites precisely on the biggest clusters -- the ones most worth splitting.
         # 12 of the 18,261 clusters in the last run exceed it, the largest at 1,123 edges.
-        truncated = len(cross_shop) > created
+        truncated = len(cross_shop) > len(rows)
+        # A pair held by another reviewer is left as they decided it, which means it is
+        # still an accepted edge -- exactly like a truncated one, it will re-merge the
+        # cluster. Both have to count against `dissolves` or the reviewer is told the
+        # split worked when it did not.
+        dissolves = not truncated and not blocked
         return {
             "ok": True,
             "reject_labels_created": created,
             "cross_shop_pairs": len(cross_shop),
+            "blocked_by_other_reviewers": blocked,
             "truncated": truncated,
-            "dissolves": not truncated,
+            "dissolves": dissolves,
             "note": (
                 f"only {created} of {len(cross_shop):,} cross-shop pairs were labelled "
                 f"(cap {MAX_SPLIT_EDGES}); the cluster will NOT fully dissolve, because the "
                 "unlabelled pairs remain accepted edges and will re-merge it"
             )
             if truncated
+            else (
+                f"{len(blocked)} of these pairs were already decided by another reviewer "
+                "and were left alone; the cluster will NOT fully dissolve, because those "
+                "pairs remain accepted edges and will re-merge it"
+            )
+            if blocked
             else None,
         }
 

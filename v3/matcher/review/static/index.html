@@ -458,6 +458,12 @@ function headPills(item) {
   for (const c of (item.rule_conflicts || [])) bits.push(`<span class="pill red">${esc(c)}</span>`);
   for (const m of (item.matched_attributes || []).slice(0, 6)) bits.push(`<span class="pill green">${esc(m)}</span>`);
   if (item.label) bits.push(`<span class="pill green">labeled: ${esc(item.label.decision)}</span>`);
+  // The browse tab shows the whole queue including pairs somebody else has open right
+  // now. Deciding one is not forbidden, but doing it unknowingly wastes the work of
+  // whichever of the two saves second.
+  if (item.reserved_by) {
+    bits.push(`<span class="pill amber">${esc(item.reserved_by)} is reviewing this</span>`);
+  }
   return bits.join("");
 }
 
@@ -496,13 +502,44 @@ function pairHtml(item, big) {
 // ---------------- labelling
 // `reviewer` is not sent: the server reads it from the signed session cookie, so a
 // decision can only ever be attributed to the person who actually made it.
+// Returns whether the deck should move on. Every refusal is reported here rather than
+// at the call sites: two of the three (the keyboard handler and the Queue tab) had no
+// handler at all, so a rejected save was completely silent -- the card did not move and
+// nothing said why, and the reviewer pressed the same key again into the void.
+let labelInFlight = false;
 async function applyLabel(item, decision, mode) {
-  await send("/api/label", "POST", {
-    pair_id: item.pair_id, left_id: item.left.id, right_id: item.right.id, decision,
-  });
+  // One decision at a time. At keyboard speed two land in the same round trip and both
+  // read the card still on screen: the second overwrites the first, so the pair gets a
+  // verdict the reviewer did not give it and the pair they meant to judge next is
+  // advanced past without ever being shown.
+  if (labelInFlight) return false;
+  labelInFlight = true;
+  try {
+    return await saveLabel(item, decision, mode);
+  } finally {
+    labelInFlight = false;
+  }
+}
+
+async function saveLabel(item, decision, mode) {
+  try {
+    await send("/api/label", "POST", {
+      pair_id: item.pair_id, left_id: item.left.id, right_id: item.right.id, decision,
+    });
+  } catch (err) {
+    toast(`Not saved — ${err.message}`);
+    // 409 means somebody else decided this pair first: it is settled, and staying on it
+    // would trap the reviewer on a card they can never save. Anything else (offline, a
+    // server error) is worth retrying, so the card stays put.
+    return err.status === 409;
+  }
   state.lastLabel = { item, mode };
-  state.session.count += 1;
-  toast(`Saved: ${decision.replace("_", " ")}`, () => undoLast());
+  // A skip is not a decision and must not count towards the progress bar, which reads
+  // `labeled + this session` against the whole queue.
+  if (decision !== "skip") state.session.count += 1;
+  toast(decision === "skip" ? "Skipped — passed to another reviewer"
+                            : `Saved: ${decision.replace("_", " ")}`, () => undoLast());
+  return true;
 }
 
 async function undoLast() {
@@ -565,11 +602,25 @@ async function loadFocus(reset) {
       state.focus.remaining = data.remaining;
       state.focus.queueTotal = data.total;
       state.focus.labeled = data.labeled;
+      state.focus.sessionAtLoad = state.session.count;
       state.focus.reserved = true;
     }
     state.focus.index = 0;
   } finally {
     state.focus.loading = false;
+  }
+  // A request that succeeds and returns nothing while the queue is not finished means
+  // every remaining pair is reserved by someone else. renderFocus asks for a top-up
+  // when it has no card, so that answer used to drive render -> load -> render at about
+  // 1,100 requests a second for as long as the other reviewers held their batches.
+  const view = state.focus;
+  clearTimeout(view.retryTimer);
+  if (!view.buffer.length && view.remaining) {
+    view.retryIn = view.retryIn ? Math.min(view.retryIn * 2, 30) : 2;
+    view.retryTimer = setTimeout(
+      () => { if (state.tab === "focus") loadFocus(false); }, view.retryIn * 1000);
+  } else {
+    view.retryIn = 0;
   }
   renderFocus();
 }
@@ -584,14 +635,21 @@ function renderFocus() {
   // Progress is queue-wide (everyone's labels over the whole queue), not this session's
   // count over the shrinking unlabelled remainder -- that ratio reaches 100% when the
   // queue is half done, because the numerator rises as the denominator falls.
-  const done = view.queueTotal ? view.labeled + state.session.count : 0;
+  // `view.labeled` is read fresh from the server on every top-up and already contains
+  // this session's saved decisions, so adding the whole session count again counted
+  // them twice and ran the bar ahead of the real position.
+  const sinceLoad = state.session.count - (view.sessionAtLoad || 0);
+  const done = view.queueTotal ? view.labeled + sinceLoad : 0;
   $("#focus-bar").style.width =
     view.queueTotal ? `${Math.min(100, (done / view.queueTotal) * 100).toFixed(2)}%` : "0%";
   if (!item) {
-    $("#focus-card").innerHTML = view.remaining
-      ? '<div class="empty">Loading…</div>'
-      : '<div class="empty">Nothing left in this queue. 🎉</div>';
-    if (view.remaining && !view.loading) loadFocus(false);
+    $("#focus-card").innerHTML = !view.remaining
+      ? '<div class="empty">Nothing left in this queue. 🎉</div>'
+      : view.retryIn
+        ? `<div class="empty">Every remaining pair is currently reserved by another
+             reviewer.<br>Checking again in ${view.retryIn}s…</div>`
+        : '<div class="empty">Loading…</div>';
+    if (view.remaining && !view.loading && !view.retryIn) loadFocus(false);
     return;
   }
   $("#focus-card").innerHTML = pairHtml(item, true);
@@ -601,15 +659,10 @@ function renderFocus() {
 function wireActions(root, item, mode) {
   root.querySelectorAll("[data-decision]").forEach((button) => {
     button.onclick = async () => {
-      // Advance only if the save actually landed. Advancing first means a 409 or a
-      // dropped connection leaves the pair undecided while the reviewer believes
-      // they decided it, and nothing ever tells them otherwise.
-      try {
-        await applyLabel(item, button.dataset.decision, mode);
-      } catch (err) {
-        return toast(`Not saved — ${err.message}`);
-      }
-      advance(mode);
+      // Advance only if the save actually landed. Advancing first means a dropped
+      // connection leaves the pair undecided while the reviewer believes they decided
+      // it, and nothing ever tells them otherwise.
+      if (await applyLabel(item, button.dataset.decision, mode)) advance(mode);
     };
   });
   const undo = root.querySelector('[data-action="undo"]');
@@ -650,10 +703,16 @@ async function loadTruth(reset) {
   if (state.truth.loading) return;
   state.truth.loading = true;
   try {
-    if (reset) { state.truth.buffer = []; state.truth.index = 0; state.truth.done = 0; }
+    if (reset) { state.truth.buffer = []; state.truth.index = 0; state.truth.frame = 0; }
     const data = await api("/api/groundtruth?" + truthParams(0, 40));
     state.truth.buffer = data.items;
+    // `total` is what is still unlabelled, re-read on every top-up -- so it already
+    // excludes everything done so far. Carrying `done` across a top-up subtracted that
+    // work a second time: the counter reached "0 left in frame" with a third of the
+    // frame untouched and the bar rendered full.
     state.truth.total = data.total;
+    state.truth.done = 0;
+    if (!state.truth.frame) state.truth.frame = data.total;
     state.truth.index = 0;
   } finally {
     state.truth.loading = false;
@@ -686,7 +745,10 @@ function renderTruth() {
   $("#gt-rate").textContent = sessionRate() || `${fmt(view.total)} unlabeled`;
   const remaining = Math.max(0, view.total - view.done);
   $("#truth-count").textContent = `${fmt(remaining)} left in frame`;
-  $("#truth-bar").style.width = view.total ? `${(view.done / view.total) * 100}%` : "0%";
+  // Against the frame as it stood when this stratum was opened, so the bar measures the
+  // same thing from one top-up to the next instead of a shrinking denominator.
+  $("#truth-bar").style.width =
+    view.frame ? `${Math.min(100, ((view.frame - remaining) / view.frame) * 100).toFixed(2)}%` : "0%";
   if (!item) {
     $("#truth-card").innerHTML = view.total
       ? '<div class="empty">Loading…</div>'
@@ -715,7 +777,7 @@ document.addEventListener("keydown", (event) => {
   const decision = { a: "exact_match", f: "same_family", r: "reject", s: "skip" }[key];
   if (!decision) return;
   event.preventDefault();
-  applyLabel(item, decision, mode).then(() => advance(mode));
+  applyLabel(item, decision, mode).then((moveOn) => { if (moveOn) advance(mode); });
 });
 
 // ---------------- queue (list)
@@ -847,7 +909,7 @@ async function loadQueue() {
     if (!node) return;
     node.querySelectorAll("[data-decision]").forEach((button) => {
       button.onclick = async () => {
-        await applyLabel(item, button.dataset.decision, "focus");
+        if (!(await applyLabel(item, button.dataset.decision, "focus"))) return;
         node.classList.add("labeled");
         loadHeadline();
       };
