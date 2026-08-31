@@ -14,8 +14,21 @@ dist/
 .ruff_cache/
 .coverage
 
-# run artifacts
-output/
-logs/
-state/
-.cache/
+# run artifacts (anchored: a bare `state/` also matches matcher/state/, the source module)
+/output/
+# current output_root; drop this line if you want run results committed
+/retail matches/
+/logs/
+/state/
+/.cache/
+
+# Data, not code. Both are excluded because of GitHub's limits, not because they are
+# unimportant -- `retail fresh data` holds a single 121 MB file, over GitHub's hard 100 MB
+# per-file ceiling, and the two directories total ~720 MB against a 1 GB free LFS quota
+# that is also charged for bandwidth on every clone.
+#   /exports/            regenerable: `matcher export-matches` rebuilds it from a run
+#   /retail fresh data/  the scraped input, re-exportable from the VPS
+# To version them anyway, delete the line and `git lfs track` the file first -- the root
+# .gitattributes already routes *.jsonl and **/products_detailed.json through LFS.
+/exports/
+/retail fresh data/

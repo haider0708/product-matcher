@@ -1,87 +1,134 @@
-# Product Matcher v3 Pro
+# Product Matcher v3
 
-Exhaustive-recall cross-shop product matching for 58 Tunisian retail shops.
-Professional upgrade: **bge-m3** embeddings, **faiss** ANN, **GPU cross-encoder reranker**,
-**LightGBM** pair classifier, **parquet** artifacts, **DuckDB** analytics, paginated review UI,
-and tiered LLM adjudication with a hard $20 budget cap.
+Cross-shop product entity resolution for 58 Tunisian retail shops: decide, for every pair of
+products from different shops, whether they are the *same* product, and group the ones that are.
+
+**bge-m3** embeddings + exact global kNN + BM25 for retrieval, rule scoring, a
+**bge-reranker-v2-m3** cross-encoder as a cheap negative filter, **Claude Opus 5** adjudication
+for everything that survives it, cannot-link-constrained clustering, parquet artifacts, and a
+paginated review UI.
 
 ## Pipeline
 
 ```
-58 shop JSONs
+58 shop JSONs  (160,220 products)
   -> Ingest / clean / normalize
-  -> bge-m3 GPU embeddings + faiss global kNN + BM25
-  -> Hybrid candidates (cached as parquet)
+  -> bge-m3 embeddings + global kNN (top 15 @ >=0.55) + BM25
+  -> Hybrid candidates (8,003,865 pairs, cached as parquet)
   -> Rule scoring
-       | confident ------------------------> Clusters
-       | ambiguous -> GPU reranker (bge-reranker-v2-m3)
-            | high -----------------------> Clusters
-            | low ------------------------> Reject
-            | middle -> LightGBM classifier
-                 | confident --------------> Clusters
-                 | uncertain -> LLM tiers -> Review UI
-  -> Recall audit sweeps (fixpoint)
+       | barcode / SKU identity -----------------------> Cluster edge
+       | hard conflict (storage, model, capacity, ...) -> CANNOT-LINK
+       | ambiguous -> cross-encoder reranker
+            | <= 0.10 -----------------------> reject + CANNOT-LINK
+            | otherwise -> Claude Opus 5 -> same / family / related / different
+                 | same ---------------------> Cluster edge
+                 | different ----------------> CANNOT-LINK
+                 | budget exhausted ---------> Review UI
+  -> Constrained clustering (union-find that honours cannot-link)
+  -> Recall audit sweeps
   -> JSON + Parquet outputs + HTML report + eval metrics
 ```
 
-The recall sweep is the safety net: after clustering, every unmatched product's
-strongest cross-shop embedding neighbors are re-checked until fixpoint.
+### Two things worth knowing before you trust a number
 
-## Setup (Windows, GPU)
+**The reranker does not auto-accept anything.** `accept_threshold` is `1.01`, which a sigmoid
+output in [0,1] can never reach. This is deliberate. At the previous 0.93 gate the reranker
+auto-accepted 172,735 pairs (81.8% of all cluster edges) with no downstream check, and an audit
+of the 2026-08-30 run measured roughly 1 edge in 3 wrong — enough, through union-find, to chain
+every Focus hob and oven into a single 1,149-member "product". Error rate fell with score but
+never far enough (12–22% wrong even above 0.999), and that is not a rate you hand to a
+transitive operation. The reranker keeps its real job: throwing out obvious non-pairs cheaply.
+Everything else gets an Opus verdict. `reranker_accepted: 0` in a run summary is correct, not
+a bug.
+
+**The recall sweep cannot currently find anything.** It searches top-5 @ 0.80 while main
+retrieval already searched top-15 @ 0.55, so its candidate set is a strict subset of pairs that
+were already judged. It reports "0 new pairs" and that is structurally guaranteed, not evidence
+that no match was missed. Measured recall against a wider kNN probe is ~74.8%. Raising
+`audit.neighbor_top_k` to sweep ranks 16–50 does surface real matches (~5% yield) but costs
+real adjudication money, so it is left off by default.
+
+## Setup
 
 ```powershell
 cd v3
-.\scripts\setup.ps1        # venv + CUDA torch 2.6+ + all deps + .env template
-# put your OPENCODE_API_KEY in v3\.env
+.\scripts\setup.ps1              # venv + torch + all deps + .env template
+copy .env.example .env           # then set ANTHROPIC_FOUNDRY_API_KEY
 .\.venv\Scripts\Activate.ps1
-matcher doctor             # verify data, GPU, deps, API key, Zen + Go model tiers
+matcher doctor                   # verify data, device, deps, API key, model reachability
 ```
 
-**First run is slow** (~40 min for embeddings on 166K products) because it downloads
-`BAAI/bge-m3` and `BAAI/bge-reranker-v2-m3` and encodes everything. Reruns with
-unchanged data skip ingest + candidates (~25 min saved) via parquet/SQLite caches.
+The shop JSON is **not in this repository** (it is ~576 MB, past GitHub's limits). Point
+`data.input_root` in `config/default.yaml`, or `MATCHER_INPUT_ROOT`, at a directory of
+per-shop `products_detailed.json` files.
+
+CUDA is optional and absent from the machine that produced the shipped run. On CPU the
+cross-encoder is the bottleneck (~8.9 pairs/s at `batch_size: 32` on 8 cores); scores are
+cached in SQLite, so only new pairs cost anything on a rerun.
+
+If your network mangles long downloads, fetch `BAAI/bge-reranker-v2-m3` by hand and set
+`MATCHER_RERANKER_MODEL_PATH` to the directory. That path is *not* part of the reranker cache
+key, so switching between a local copy and the hub does not invalidate computed scores.
 
 ## Run
 
 ```powershell
 matcher run                            # full 58-shop run
 matcher run --shops tunisianet,mytek,zoom --limit 400   # smoke run
-matcher run --no-ai                    # rules + reranker + classifier only
+matcher run --no-ai                    # rules + reranker only (adjudicates nothing)
 matcher run --fresh                    # ignore cached stage artifacts
-matcher run --budget 20                # paid spend cap (default $20)
-matcher eval                           # precision/recall per layer (golden set)
-matcher benchmark-ai                   # live tier validation before a big run
+matcher run --budget 200               # LLM spend cap in USD
+matcher report                         # last run summary + per-model consumption
+matcher eval                           # per-layer precision/recall against labels
+matcher export-matches                 # stable JSON at v3/exports/
+matcher groundtruth                    # draw a stratified sample for human labelling
 ```
 
-## AI tiers (strict order, $20 hard cap)
+`--no-ai` does not degrade gracefully: with the reranker's accept gate closed, no AI means no
+cluster edges except barcode/SKU identity. It is a plumbing test, not a cheap mode.
 
-Per [OpenCode Go](https://opencode.ai/docs/go/) and [OpenCode Zen](https://opencode.ai/docs/zen/) docs:
+## Adjudication
 
-| Order | Tier | Models | Notes |
-|------:|------|--------|-------|
-| 1 | **go** | `deepseek-v4-flash`, `mimo-v2.5` | Go subscription quota via `zen/go/v1`. ~$12/5h, $30/week, $60/month |
-| 2 | **free** | `deepseek-v4-flash-free`, `mimo-v2.5-free`, `nemotron-3-ultra-free`, `north-mini-code-free`, `big-pickle` | Zen $0 models |
-| 3 | **go_paid** | `deepseek-v4-flash` | Go endpoint beyond quota (needs "Use balance" in console) |
-| 4 | **paid** | `deepseek-v4-flash`, `qwen3.5-plus`, `minimax-m2.7` | Zen pay-per-token, cheapest first |
+`claude-opus-5` over the Anthropic Messages API, against Azure AI Foundry by default
+(`ai.base_url`). Verdicts are cached in SQLite keyed by pair content hash + prompt version, so
+reruns and threshold sweeps are nearly free — the 2026-08-30 veto run cost $611 because 475,261
+of 479,263 judged pairs were cache hits.
 
-429s trigger per-model cooldown + reroute. Repeated failures trip a circuit breaker.
-Judgements are cached by pair-content hash. When the $20 budget is exhausted, remaining
-pairs go to human review.
+Prompts ask for a bare verdict with no written justification; that alone cut output tokens by
+roughly an order of magnitude. Opus 5's adaptive thinking is pinned off (`ai.thinking:
+"disabled"`) because it is on by default and billed as output tokens.
 
-**Before your first live run:** disable Zen auto-reload or set a $20 monthly workspace
-limit in the OpenCode console so the console cannot charge beyond your budget.
+429s trigger a per-model cooldown and reroute; repeated failures trip a circuit breaker. When
+the budget is exhausted the remaining pairs go to human review rather than being dropped.
 
-## Review UI v2
+## Clustering
+
+Union-find is transitive; rejection is not. If A–B and B–C are accepted, plain union-find
+merges A and C even when A–C was *explicitly* rejected — which is how 21,443 rejected pairs
+ended up inside clusters, spread across 833 clusters and 14,408 products.
+
+Clustering therefore runs against a cannot-link set built from every rejecting route (reranker,
+classifier, LLM, human) plus rule hard conflicts. Edges are applied strongest-first, so when a
+merge must be refused it is the weakest evidence that loses. The last full run built 1,291,522
+constraints and refused 12,973 merges, taking violations from 21,443 to **0** and the largest
+cluster from 764 members to 50.
+
+Family clusters are deliberately *un*constrained: "different product, same family" is exactly
+what a family groups together.
+
+## Review UI
 
 ```powershell
 matcher review    # http://127.0.0.1:8090
 ```
 
-Paginated SQLite-backed queue (no 101 MB JSON load), server-side filters
-(shop / reason / confidence band / labeled), cluster browser with split action,
-stats panel. Keyboard: **A** match · **F** family · **R** reject · **S** skip.
+Paginated SQLite-backed queue, server-side filters (shop / reason / confidence band / labeled),
+cluster browser with split action, ground-truth labelling mode, stats panel.
+Keyboard: **A** match · **F** family · **R** reject · **S** skip.
 
-## Outputs (`v3/output/run_<timestamp>/`, mirrored to `output/latest/`)
+## Outputs
+
+`run` writes to `<data.output_root>/run_<timestamp>/`, mirrored to `latest/`:
 
 - `matched_products.json`, `product_families.json`, `related_products.json`
 - `unmatched_products.json`, `review_queue.json`
@@ -89,11 +136,41 @@ stats panel. Keyboard: **A** match · **F** family · **R** reject · **S** skip
 - `artifacts/*.parquet` — products, clusters, pair_scores (DuckDB-queryable)
 - `analytics.json` — per-shop coverage, price spreads
 
+`matcher export-matches` additionally writes a stable, run-stamped copy to `v3/exports/`
+(`matched_products.json`, a flat `matched_products_flat.json`/`.jsonl` index, and
+`export_manifest.json`).
+
+The manifest names shops whose prices are off by a constant factor at the source —
+`koktahome`, `imag` and `topbureau` publish figures ~1000× off their cluster peers, a
+thousands-separator bug in the upstream scrapers. They are **named rather than silently
+rescaled**: multiplying a price by a guessed 1000 is a worse failure than publishing one
+labelled untrustworthy. The matches for those shops are fine; only their prices are wrong.
+
+### Last full run (2026-08-30)
+
+| | |
+|---|---|
+| Products in | 160,220 |
+| Candidate pairs | 8,003,865 |
+| Clusters | 18,261 |
+| Matched products | 65,564 |
+| Unmatched | 94,656 |
+| Review queue | 159,373 |
+| Rejected pairs inside a cluster | 0 |
+
+## Measurement caveat
+
+Every precision figure this project has produced so far is a model grading itself or its own
+upstream: Opus judging the reranker, or Opus judging pairs Opus routed. `matcher groundtruth`
+draws a 399-pair stratified sample spanning every route for human labelling; until that is
+labelled, treat per-layer precision as unvalidated. `matcher eval` reports a layer that decided
+nothing as UNMEASURED rather than clean, and flags the rules layer as circular.
+
 ## Quality gate
 
 ```powershell
 .\scripts\check.ps1      # ruff + mypy + pytest with coverage
-pytest
+pytest                   # 124 tests
 ```
 
 ## Docker (CPU alternative)

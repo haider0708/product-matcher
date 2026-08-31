@@ -20,6 +20,8 @@ def route_pairs(candidates, products_by_id, labels, scoring_config, progress=Non
       accepted: list of edges auto-accepted by rules
       family/related: label-driven edges
       rejected_count
+      hard_rejects: (left, right) pairs ruled out by a human label or a hard rule
+        conflict -- clustering constraints, not merely a statistic
       ai_queue: list of pair payloads needing AI adjudication
       scored_pairs: set of (l, r) keys that went through scoring (for the recall audit)
       labels_applied
@@ -31,6 +33,10 @@ def route_pairs(candidates, products_by_id, labels, scoring_config, progress=Non
     scored_pairs = set()
     rejected = 0
     labels_applied = 0
+    # Pairs a human or a hard rule conflict ruled out. Kept (not just counted) because
+    # clustering needs them: without them, A-B and B-C accepted still merges an A-C that
+    # was explicitly rejected.
+    hard_rejects: list[tuple[str, str]] = []
     # Bootstrap training samples for the pair classifier: high-trust positives
     # (barcode / trusted-SKU fast paths) and hard-conflict negatives, both capped.
     bootstrap_positive: list[dict] = []
@@ -56,6 +62,7 @@ def route_pairs(candidates, products_by_id, labels, scoring_config, progress=Non
             decision = label["decision"]
             if decision == "reject":
                 rejected += 1
+                hard_rejects.append((left_id, right_id))
                 continue
             if decision == "skip":
                 continue
@@ -91,6 +98,11 @@ def route_pairs(candidates, products_by_id, labels, scoring_config, progress=Non
                 )
         elif result["decision"] == "reject":
             rejected += 1
+            # A hard conflict is a positive finding ("these differ in storage / model /
+            # capacity"), unlike the confidence-floor branch below, which only means "not
+            # enough evidence". Only the former is safe as a clustering constraint --
+            # the floor rejects most of the corpus and would dissolve every cluster.
+            hard_rejects.append((left_id, right_id))
             if len(bootstrap_negative) < bootstrap_cap:
                 bootstrap_negative.append(
                     _training_payload(
@@ -127,6 +139,7 @@ def route_pairs(candidates, products_by_id, labels, scoring_config, progress=Non
         "ai_queue": ai_queue,
         "scored_pairs": scored_pairs,
         "rejected_count": rejected,
+        "hard_rejects": hard_rejects,
         "labels_applied": labels_applied,
         "bootstrap_samples": bootstrap_positive + bootstrap_negative,
     }

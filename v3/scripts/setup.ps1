@@ -17,7 +17,7 @@ pip install -e ".[dev]"
 
 if (-not (Test-Path ".env")) {
     Copy-Item ".env.example" ".env"
-    Write-Host "`nCreated .env - put your OPENCODE_API_KEY inside it." -ForegroundColor Yellow
+    Write-Host "`nCreated .env - put your ANTHROPIC_FOUNDRY_API_KEY inside it." -ForegroundColor Yellow
 }
 
 Write-Host "`nSetup complete. Verify with: matcher doctor" -ForegroundColor Green

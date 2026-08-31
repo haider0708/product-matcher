@@ -6,101 +6,200 @@
 <title>Matcher v3 — Review</title>
 <style>
   :root {
-    --bg: #0f1115; --panel: #171a21; --panel2: #1e2230; --border: #2a2f3e;
-    --text: #e6e9f0; --dim: #8b93a7; --accent: #5b9cff; --green: #34c98e;
-    --red: #ef5f74; --amber: #f0b429; --purple: #a78bfa;
+    --bg: #0e1116; --panel: #161a22; --panel2: #1d222d; --panel3: #252b39;
+    --border: #2b3242; --text: #e8ecf4; --dim: #8d97ad; --faint: #626c80;
+    --accent: #5b9cff; --green: #2fd08a; --red: #ff5f7a; --amber: #f5b544;
+    --purple: #b18cff; --shadow: 0 8px 28px rgba(0,0,0,.42);
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body { margin: 0; background: var(--bg); color: var(--text);
-         font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
-  header { display: flex; align-items: center; gap: 20px; padding: 12px 20px;
-           background: var(--panel); border-bottom: 1px solid var(--border);
-           position: sticky; top: 0; z-index: 10; }
-  header h1 { font-size: 16px; margin: 0; }
-  nav { display: flex; gap: 6px; }
+         font: 14px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
+         -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--accent); color: #06090f; }
+
+  header { display: flex; align-items: center; gap: 18px; padding: 0 20px; height: 54px;
+           background: rgba(22,26,34,.92); backdrop-filter: blur(8px);
+           border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+  header h1 { font-size: 15px; margin: 0; letter-spacing: .2px; white-space: nowrap; }
+  header h1 span { color: var(--faint); font-weight: 400; }
+  nav { display: flex; gap: 4px; }
   nav button { background: none; border: 1px solid transparent; color: var(--dim);
-               padding: 6px 14px; border-radius: 8px; cursor: pointer; font-size: 13px; }
-  nav button.active { color: var(--text); background: var(--panel2); border-color: var(--border); }
-  #progress { margin-left: auto; color: var(--dim); font-size: 13px; }
-  main { max-width: 1200px; margin: 0 auto; padding: 16px 20px 80px; }
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; align-items: center; }
-  select, input[type=text] { background: var(--panel2); color: var(--text);
+               padding: 6px 13px; border-radius: 8px; cursor: pointer; font-size: 13px;
+               font-family: inherit; transition: .12s; }
+  nav button:hover { color: var(--text); background: var(--panel2); }
+  nav button.active { color: var(--text); background: var(--panel3); border-color: var(--border); }
+  .spacer { margin-left: auto; }
+  #headline { color: var(--dim); font-size: 12.5px; display: flex; gap: 14px; align-items: center; }
+  #headline b { color: var(--text); }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 20px 90px; }
+  section { animation: fade .18s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(3px); } }
+
+  /* ---------- shared bits ---------- */
+  .bar { height: 4px; background: var(--panel3); border-radius: 99px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg,var(--accent),var(--green));
+             transition: width .3s ease; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 99px;
+          font-size: 11.5px; background: var(--panel3); border: 1px solid var(--border);
+          color: var(--dim); white-space: nowrap; }
+  .pill.red { color: var(--red); border-color: #5c2733; background: #2a1620; }
+  .pill.green { color: var(--green); border-color: #1d5341; background: #12241d; }
+  .pill.amber { color: var(--amber); border-color: #5c4620; background: #26200f; }
+  .pill.blue { color: var(--accent); border-color: #26456f; background: #131d2c; }
+  .pill.purple { color: var(--purple); border-color: #453069; background: #1c1630; }
+  select, input[type=text] { background: var(--panel2); color: var(--text); font-family: inherit;
     border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
-  .pill { padding: 2px 9px; border-radius: 999px; font-size: 12px; background: var(--panel2);
-          border: 1px solid var(--border); color: var(--dim); }
-  .pill.red { color: var(--red); border-color: var(--red); }
-  .pill.green { color: var(--green); border-color: var(--green); }
-  .pill.amber { color: var(--amber); border-color: var(--amber); }
-  .pair { background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-          margin-bottom: 14px; overflow: hidden; }
-  .pair.labeled { opacity: 0.55; }
-  .pair-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-               padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--panel2); }
-  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
-  .card { padding: 12px 14px; }
-  .card + .card { border-left: 1px solid var(--border); }
-  .card .shop { color: var(--accent); font-size: 12px; text-transform: uppercase;
-                letter-spacing: 0.05em; }
-  .card .title { font-weight: 600; margin: 4px 0; }
-  .card .title a { color: var(--text); text-decoration: none; }
-  .card .title a:hover { color: var(--accent); }
-  .meta { color: var(--dim); font-size: 12.5px; }
-  .meta b { color: var(--text); font-weight: 600; }
-  .attrs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-  .actions { display: flex; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--border); }
-  .actions button { border: none; border-radius: 8px; padding: 7px 16px; cursor: pointer;
-                    font-weight: 600; font-size: 13px; color: #0d1117; }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; align-items: center; }
+  .empty { color: var(--faint); text-align: center; padding: 70px 0; }
+  .muted { color: var(--dim); font-size: 12.5px; }
+  h2 { font-size: 14px; letter-spacing: .3px; color: var(--dim); text-transform: uppercase;
+       font-weight: 600; margin: 26px 0 10px; }
+
+  /* ---------- focus mode ---------- */
+  .focus-top { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+  .focus-top .bar { flex: 1; }
+  .counter { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12.5px; white-space: nowrap; }
+  .card-lg { background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+             box-shadow: var(--shadow); overflow: hidden; }
+  .card-lg .head { display: flex; flex-wrap: wrap; gap: 7px; align-items: center;
+                   padding: 12px 16px; background: var(--panel2); border-bottom: 1px solid var(--border); }
+  .verdict-line { padding: 10px 16px; font-size: 12.5px; color: var(--dim);
+                  border-bottom: 1px solid var(--border); background: #12161e; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; }
+  .side { padding: 16px 18px; min-width: 0; }
+  .side + .side { border-left: 1px solid var(--border); }
+  .side .shop { color: var(--accent); font-size: 11.5px; text-transform: uppercase;
+                letter-spacing: .07em; font-weight: 600; }
+  .side .title { font-size: 15.5px; font-weight: 600; margin: 7px 0 10px; line-height: 1.4; }
+  .side .title a { color: var(--text); text-decoration: none; }
+  .side .title a:hover { color: var(--accent); text-decoration: underline; }
+  /* Tokens present on one side only. The whole problem is that near-duplicate retail
+     titles differ by exactly the tokens that make them different products. */
+  mark { background: #4a2410; color: #ffb36b; padding: 0 3px; border-radius: 4px;
+         font-weight: 700; }
+  .kv { display: grid; grid-template-columns: 68px 1fr; gap: 3px 10px; font-size: 12.5px;
+        color: var(--dim); margin-bottom: 10px; }
+  .kv b { color: var(--text); font-weight: 600; word-break: break-word; }
+  .price { font-size: 19px; font-weight: 700; color: var(--text); }
+  .price small { font-size: 12px; color: var(--faint); font-weight: 400; }
+  .attrs { display: flex; flex-wrap: wrap; gap: 5px; }
+  .overview { color: var(--faint); font-size: 12px; margin-top: 10px; max-height: 66px;
+              overflow: hidden; }
+  .actions { display: flex; gap: 9px; padding: 14px 16px; border-top: 1px solid var(--border);
+             background: var(--panel2); align-items: center; }
+  .actions button { border: none; border-radius: 9px; padding: 10px 18px; cursor: pointer;
+                    font-weight: 650; font-size: 13.5px; color: #080c12; font-family: inherit;
+                    transition: .12s; }
+  .actions button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  .actions button kbd { background: rgba(0,0,0,.28); border-radius: 4px; padding: 0 5px;
+                        margin-left: 6px; font: inherit; font-size: 11px; }
   .btn-match { background: var(--green); }
   .btn-reject { background: var(--red); }
   .btn-family { background: var(--purple); }
-  .btn-skip { background: var(--panel2); color: var(--dim); border: 1px solid var(--border) !important; }
-  .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 18px 0; }
-  .pager button { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
-                  border-radius: 8px; padding: 6px 16px; cursor: pointer; }
-  .pager button:disabled { opacity: 0.4; cursor: default; }
+  .btn-skip, .btn-ghost { background: var(--panel3); color: var(--dim);
+                          border: 1px solid var(--border) !important; }
+  .warn { padding: 9px 16px; background: #2a1620; color: #ff90a4; font-size: 12.5px;
+          border-bottom: 1px solid #5c2733; }
+  .hint { color: var(--faint); font-size: 12px; text-align: center; margin-top: 16px; }
+  .hint kbd { background: var(--panel3); border: 1px solid var(--border); border-radius: 4px;
+              padding: 1px 6px; color: var(--dim); font: inherit; font-size: 11.5px; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+           background: var(--panel3); border: 1px solid var(--border); color: var(--text);
+           padding: 10px 18px; border-radius: 10px; box-shadow: var(--shadow); z-index: 60;
+           display: flex; gap: 14px; align-items: center; font-size: 13px; }
+  .toast button { background: none; border: none; color: var(--accent); cursor: pointer;
+                  font: inherit; font-weight: 600; }
+
+  /* ---------- list mode ---------- */
+  .pair { background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+          margin-bottom: 12px; overflow: hidden; }
+  .pair.labeled { opacity: .5; }
+  .pair .head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 9px 13px;
+                background: var(--panel2); border-bottom: 1px solid var(--border); }
+  .pair .sides .side { padding: 11px 13px; }
+  .pair .sides .title { font-size: 13.5px; margin: 5px 0 7px; }
+  .pair .actions { padding: 9px 13px; }
+  .pair .actions button { padding: 6px 13px; font-size: 12.5px; }
+
   table { width: 100%; border-collapse: collapse; background: var(--panel);
           border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
-  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
-  th { background: var(--panel2); color: var(--dim); font-weight: 600; }
-  tr:hover td { background: var(--panel2); }
-  .clickable { cursor: pointer; }
-  .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-               gap: 12px; margin-bottom: 20px; }
-  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
-  .stat .value { font-size: 22px; font-weight: 700; }
-  .stat .label { color: var(--dim); font-size: 12.5px; }
-  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex;
-              align-items: center; justify-content: center; z-index: 50; }
-  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
-           max-width: 860px; width: 92%; max-height: 84vh; overflow: auto; padding: 18px; }
-  .modal h3 { margin-top: 0; }
-  .danger { background: var(--red); color: #0d1117; border: none; border-radius: 8px;
-            padding: 7px 16px; cursor: pointer; font-weight: 600; }
-  .hint { color: var(--dim); font-size: 12px; margin: 8px 0 16px; }
-  h2 { font-size: 15px; }
-  .empty { color: var(--dim); text-align: center; padding: 60px 0; }
+  th, td { text-align: left; padding: 9px 13px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  th { background: var(--panel2); color: var(--dim); font-weight: 600; font-size: 12px;
+       text-transform: uppercase; letter-spacing: .04em; }
+  tbody tr:last-child td { border-bottom: none; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: var(--panel2); }
+  .pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 20px 0; }
+  .pager button { background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+                  border-radius: 8px; padding: 6px 16px; cursor: pointer; font-family: inherit; }
+  .pager button:disabled { opacity: .35; cursor: default; }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+               gap: 12px; margin-bottom: 8px; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .stat .value { font-size: 23px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stat .label { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.66); display: flex;
+              align-items: center; justify-content: center; z-index: 50; padding: 20px; }
+  .modal { background: var(--panel); border: 1px solid var(--border); border-radius: 15px;
+           max-width: 900px; width: 100%; max-height: 86vh; overflow: auto; padding: 20px;
+           box-shadow: var(--shadow); }
+  .modal h3 { margin: 0 0 4px; }
+  .danger { background: var(--red); color: #080c12; border: none; border-radius: 8px;
+            padding: 8px 16px; cursor: pointer; font-weight: 650; font-family: inherit; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Matcher v3 Review</h1>
+  <h1>Matcher <span>v3</span></h1>
   <nav>
-    <button data-tab="queue" class="active">Queue</button>
+    <button data-tab="focus" class="active">Focus</button>
+    <button data-tab="queue">Queue</button>
+    <button data-tab="truth">Ground truth</button>
     <button data-tab="clusters">Clusters</button>
     <button data-tab="stats">Stats</button>
   </nav>
-  <div id="progress"></div>
+  <div class="spacer"></div>
+  <div id="headline"></div>
 </header>
 <main>
-  <section id="tab-queue">
+
+  <!-- ============ FOCUS ============ -->
+  <section id="tab-focus">
+    <div class="filters">
+      <select id="ff-reason"><option value="">All reasons</option></select>
+      <select id="ff-shop"><option value="">All shops</option></select>
+      <select id="ff-band">
+        <option value="">All confidence</option>
+        <option value="high">High (≥0.75)</option>
+        <option value="mid">Mid (0.50–0.75)</option>
+        <option value="low">Low (&lt;0.50)</option>
+      </select>
+      <span class="pill" id="ff-rate"></span>
+    </div>
+    <div class="focus-top">
+      <div class="bar"><i id="focus-bar" style="width:0%"></i></div>
+      <div class="counter" id="focus-count"></div>
+    </div>
+    <div id="focus-card"></div>
+    <div class="hint">
+      <kbd>A</kbd> match &nbsp; <kbd>F</kbd> family &nbsp; <kbd>R</kbd> reject &nbsp;
+      <kbd>S</kbd> skip &nbsp; <kbd>U</kbd> undo &nbsp; <kbd>O</kbd> open both links
+    </div>
+  </section>
+
+  <!-- ============ QUEUE ============ -->
+  <section id="tab-queue" style="display:none">
     <div class="filters">
       <select id="f-reason"><option value="">All reasons</option></select>
       <select id="f-shop"><option value="">All shops</option></select>
       <select id="f-band">
         <option value="">All confidence</option>
         <option value="high">High (≥0.75)</option>
-        <option value="mid">Mid (0.5–0.75)</option>
-        <option value="low">Low (&lt;0.5)</option>
+        <option value="mid">Mid (0.50–0.75)</option>
+        <option value="low">Low (&lt;0.50)</option>
       </select>
       <select id="f-labeled">
         <option value="no" selected>Unlabeled</option>
@@ -109,23 +208,48 @@
       </select>
       <span class="pill" id="f-count"></span>
     </div>
-    <div class="hint">Keys: <b>A</b> match · <b>R</b> reject · <b>F</b> family · <b>S</b> skip (first unlabeled pair on page)</div>
     <div id="queue-list"></div>
     <div class="pager">
       <button id="q-prev">← Prev</button>
-      <span id="q-page" class="meta"></span>
+      <span id="q-page" class="muted"></span>
       <button id="q-next">Next →</button>
     </div>
   </section>
 
+  <!-- ============ GROUND TRUTH ============ -->
+  <section id="tab-truth" style="display:none">
+    <p class="muted" style="margin-top:0">
+      A fixed, stratified sample spanning <b>every</b> route the pipeline takes — including
+      pairs it auto-accepted and never queued for review. Labelling these is the only way to
+      measure precision against something other than another model.
+      Build or rebuild the frame with <code>matcher groundtruth</code>.
+    </p>
+    <div id="truth-strata" class="stat-grid"></div>
+    <div class="filters">
+      <select id="gt-stratum"><option value="">All strata</option></select>
+      <span class="pill" id="gt-rate"></span>
+    </div>
+    <div class="focus-top">
+      <div class="bar"><i id="truth-bar" style="width:0%"></i></div>
+      <div class="counter" id="truth-count"></div>
+    </div>
+    <div id="truth-card"></div>
+    <div class="hint">
+      <kbd>A</kbd> match &nbsp; <kbd>F</kbd> family &nbsp; <kbd>R</kbd> reject &nbsp;
+      <kbd>S</kbd> skip &nbsp; <kbd>U</kbd> undo
+    </div>
+  </section>
+
+  <!-- ============ CLUSTERS ============ -->
   <section id="tab-clusters" style="display:none">
     <div class="filters">
-      <input type="text" id="c-search" placeholder="Search title / brand / id…">
+      <input type="text" id="c-search" placeholder="Search title / brand / id…" style="min-width:280px">
       <select id="c-minsize">
         <option value="2">size ≥ 2</option>
         <option value="3">size ≥ 3</option>
         <option value="5">size ≥ 5</option>
         <option value="10">size ≥ 10</option>
+        <option value="30">size ≥ 30</option>
       </select>
       <span class="pill" id="c-count"></span>
     </div>
@@ -135,158 +259,414 @@
     </table>
     <div class="pager">
       <button id="c-prev">← Prev</button>
-      <span id="c-page" class="meta"></span>
+      <span id="c-page" class="muted"></span>
       <button id="c-next">Next →</button>
     </div>
   </section>
 
+  <!-- ============ STATS ============ -->
   <section id="tab-stats" style="display:none">
     <div class="stat-grid" id="stat-cards"></div>
     <h2>Queue by reason</h2>
     <table><thead><tr><th>Reason</th><th>Pairs</th></tr></thead><tbody id="stat-reasons"></tbody></table>
-    <h2 style="margin-top:20px">Label decisions</h2>
+    <h2>Label decisions</h2>
     <table><thead><tr><th>Decision</th><th>Count</th></tr></thead><tbody id="stat-decisions"></tbody></table>
-    <h2 style="margin-top:20px">Label throughput (last 14 days)</h2>
+    <h2>Throughput (last 14 days)</h2>
     <table><thead><tr><th>Day</th><th>Labels</th></tr></thead><tbody id="stat-throughput"></tbody></table>
   </section>
 </main>
-
 <div id="modal-root"></div>
+<div id="toast-root"></div>
 
 <script>
+"use strict";
 const state = {
-  tab: "queue",
-  queue: { offset: 0, limit: 25, total: 0, items: [] },
-  clusters: { offset: 0, limit: 30, total: 0, items: [] },
+  tab: "focus",
+  focus: { buffer: [], index: 0, total: 0, done: 0, loading: false },
+  truth: { buffer: [], index: 0, total: 0, done: 0, loading: false },
+  queue: { offset: 0, limit: 25, total: 0 },
+  clusters: { offset: 0, limit: 30, total: 0 },
+  session: { count: 0, startedAt: Date.now() },
+  lastLabel: null,
 };
-const $ = (sel) => document.querySelector(sel);
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fmt = (n) => n == null ? "—" : Number(n).toLocaleString();
-const pct = (n) => n == null ? "—" : (Number(n) * 100).toFixed(0) + "%";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString());
+const pct = (n) => (n == null ? "—" : (Number(n) * 100).toFixed(0) + "%");
+const money = (n) => (n == null ? "—" : Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 }));
 
-async function api(path) { const r = await fetch(path); if (!r.ok) throw new Error(await r.text()); return r.json(); }
-async function post(path, body) {
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : null });
+async function api(path) {
+  const r = await fetch(path);
   if (!r.ok) throw new Error(await r.text());
   return r.json();
 }
-
-// ---------------- tabs
-document.querySelectorAll("nav button").forEach((b) => b.onclick = () => {
-  state.tab = b.dataset.tab;
-  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
-  ["queue", "clusters", "stats"].forEach((t) => $("#tab-" + t).style.display = t === state.tab ? "" : "none");
-  if (state.tab === "queue") loadQueue();
-  if (state.tab === "clusters") loadClusters();
-  if (state.tab === "stats") loadStats();
-});
-
-// ---------------- queue
-async function loadFacets() {
-  const f = await api("/api/queue/facets");
-  $("#progress").textContent = `${fmt(f.labeled)} / ${fmt(f.total)} labeled`;
-  const rs = $("#f-reason");
-  if (rs.options.length <= 1) {
-    for (const r of f.reasons) rs.insertAdjacentHTML("beforeend",
-      `<option value="${esc(r.reason)}">${esc(r.reason)} (${fmt(r.n)})</option>`);
-  }
-  const ss = $("#f-shop");
-  if (ss.options.length <= 1) {
-    for (const s of f.shops) if (s.shop) ss.insertAdjacentHTML("beforeend",
-      `<option value="${esc(s.shop)}">${esc(s.shop)} (${fmt(s.n)})</option>`);
-  }
+async function send(path, method = "POST", body = null) {
+  const r = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : null,
+  });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+function toast(message, undoFn) {
+  const root = $("#toast-root");
+  root.innerHTML = `<div class="toast"><span>${esc(message)}</span>${undoFn ? '<button id="toast-undo">Undo (U)</button>' : ""}</div>`;
+  if (undoFn) $("#toast-undo").onclick = () => { root.innerHTML = ""; undoFn(); };
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => (root.innerHTML = ""), 4200);
 }
 
-function queueParams() {
-  const p = new URLSearchParams({ offset: state.queue.offset, limit: state.queue.limit });
-  if ($("#f-reason").value) p.set("reason", $("#f-reason").value);
-  if ($("#f-shop").value) p.set("shop", $("#f-shop").value);
-  if ($("#f-band").value) p.set("band", $("#f-band").value);
-  if ($("#f-labeled").value) p.set("labeled", $("#f-labeled").value);
+// ---------------- title diffing
+// Accent- and punctuation-insensitive so "Noir" and "noir," compare equal; anything that
+// appears on one side only gets highlighted, because that is where the product difference
+// hides (A17 vs A27, 4-feux vs 5-feux, "lot de 10" vs single).
+const normTok = (t) => String(t).toLowerCase().normalize("NFD")
+  .replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
+function tokenSet(title) {
+  return new Set(String(title ?? "").split(/\s+/).map(normTok).filter(Boolean));
+}
+function markTitle(title, otherSet) {
+  return String(title ?? "").split(/(\s+)/).map((tok) => {
+    const key = normTok(tok);
+    if (!key) return esc(tok);
+    return otherSet.has(key) ? esc(tok) : `<mark>${esc(tok)}</mark>`;
+  }).join("");
+}
+
+// ---------------- shared pair rendering
+function priceGap(a, b) {
+  if (typeof a !== "number" || typeof b !== "number" || Math.min(a, b) <= 0) return null;
+  return Math.max(a, b) / Math.min(a, b);
+}
+
+function sideHtml(p, otherTitleSet, big) {
+  const attrs = Object.entries(p.attrs || {}).slice(0, big ? 14 : 8)
+    .map(([k, v]) => `<span class="pill">${esc(k)}: ${esc(Array.isArray(v) ? v.join(" ") : v)}</span>`).join("");
+  return `<div class="side">
+    <div class="shop">${esc(p.shop)}</div>
+    <div class="title"><a href="${esc(p.url || "#")}" target="_blank" rel="noopener">${markTitle(p.title, otherTitleSet)}</a></div>
+    <div class="price">${money(p.price)} <small>TND</small></div>
+    <div class="kv">
+      <span>brand</span><b>${esc(p.brand || "—")}</b>
+      <span>sku</span><b>${esc(p.sku || "—")}</b>
+      <span>stock</span><b>${esc(p.stock_status || "—")}</b>
+      ${big ? `<span>category</span><b>${esc(p.category || "—")}</b>` : ""}
+    </div>
+    <div class="attrs">${attrs}</div>
+    ${big && p.overview ? `<div class="overview">${esc(p.overview)}</div>` : ""}
+  </div>`;
+}
+
+function headPills(item) {
+  const bits = [];
+  if (item.stratum) bits.push(`<span class="pill purple">${esc(item.stratum)}</span>`);
+  if (item.pipeline_route) bits.push(`<span class="pill blue">route: ${esc(item.pipeline_route)}</span>`);
+  if (item.pipeline_matched != null) {
+    bits.push(item.pipeline_matched
+      ? `<span class="pill green">pipeline: matched</span>`
+      : `<span class="pill">pipeline: not matched</span>`);
+  }
+  if (item.rule_confidence != null) bits.push(`<span class="pill">rules ${item.rule_confidence.toFixed(2)}</span>`);
+  if (item.reranker_score != null) bits.push(`<span class="pill">rerank ${item.reranker_score.toFixed(4)}</span>`);
+  if (item.emb_sim != null) bits.push(`<span class="pill">emb ${item.emb_sim.toFixed(3)}</span>`);
+  if (item.review_reason) bits.push(`<span class="pill">${esc(item.review_reason)}</span>`);
+  const rel = item.ai_relationship || (item.ai_judgement && item.ai_judgement.relationship);
+  const conf = item.ai_confidence != null ? item.ai_confidence
+             : (item.ai_judgement && item.ai_judgement.confidence);
+  if (rel) bits.push(`<span class="pill amber">AI: ${esc(rel)} ${conf != null ? pct(conf) : ""}</span>`);
+  for (const c of (item.rule_conflicts || [])) bits.push(`<span class="pill red">${esc(c)}</span>`);
+  for (const m of (item.matched_attributes || []).slice(0, 6)) bits.push(`<span class="pill green">${esc(m)}</span>`);
+  if (item.label) bits.push(`<span class="pill green">labeled: ${esc(item.label.decision)}</span>`);
+  return bits.join("");
+}
+
+function actionsHtml(big) {
+  const k = (key) => (big ? `<kbd>${key}</kbd>` : "");
+  return `<div class="actions">
+    <button class="btn-match" data-decision="exact_match">Same product${k("A")}</button>
+    <button class="btn-family" data-decision="same_family">Same family${k("F")}</button>
+    <button class="btn-reject" data-decision="reject">Different${k("R")}</button>
+    <button class="btn-skip" data-decision="skip">Skip${k("S")}</button>
+    ${big ? `<div class="spacer"></div>
+      <button class="btn-ghost" data-action="undo">Undo <kbd>U</kbd></button>
+      <button class="btn-ghost" data-action="open">Open both <kbd>O</kbd></button>` : ""}
+  </div>`;
+}
+
+function pairHtml(item, big) {
+  const leftSet = tokenSet(item.left.title);
+  const rightSet = tokenSet(item.right.title);
+  const gap = priceGap(item.left.price, item.right.price);
+  // A big price gap is the most reliable tell for the two merges this queue exists to
+  // catch: aftermarket sold as original, and a multipack sold as a single unit.
+  const warn = gap && gap >= 1.5
+    ? `<div class="warn">⚠ prices differ by ${gap.toFixed(1)}× (${money(item.left.price)} vs ${money(item.right.price)}) — check for multipack, aftermarket vs original, or a different capacity</div>`
+    : "";
+  return `<div class="${big ? "card-lg" : "pair"} ${item.label ? "labeled" : ""}"
+       data-pair="${esc(item.pair_id)}" data-left="${esc(item.left.id)}" data-right="${esc(item.right.id)}">
+    <div class="head">${headPills(item)}</div>
+    ${warn}
+    ${item.evidence_summary ? `<div class="verdict-line">${esc(item.evidence_summary)}</div>` : ""}
+    <div class="sides">${sideHtml(item.left, rightSet, big)}${sideHtml(item.right, leftSet, big)}</div>
+    ${actionsHtml(big)}
+  </div>`;
+}
+
+// ---------------- labelling
+async function applyLabel(item, decision, mode) {
+  await send("/api/label", "POST", {
+    pair_id: item.pair_id, left_id: item.left.id, right_id: item.right.id,
+    decision, reviewer: "human",
+  });
+  state.lastLabel = { item, mode };
+  state.session.count += 1;
+  toast(`Saved: ${decision.replace("_", " ")}`, () => undoLast());
+}
+
+async function undoLast() {
+  if (!state.lastLabel) return toast("Nothing to undo");
+  const { item, mode } = state.lastLabel;
+  await send("/api/label/" + encodeURIComponent(item.pair_id), "DELETE");
+  state.lastLabel = null;
+  state.session.count = Math.max(0, state.session.count - 1);
+  const view = state[mode];
+  // Step back onto the pair that was just undone rather than merely deleting the row,
+  // so the correction can be made immediately instead of hunted down later.
+  view.index = Math.max(0, view.index - 1);
+  view.done = Math.max(0, view.done - 1);
+  toast("Undone — re-deciding this pair");
+  mode === "focus" ? renderFocus() : renderTruth();
+}
+
+function sessionRate() {
+  const minutes = (Date.now() - state.session.startedAt) / 60000;
+  if (state.session.count < 3 || minutes < 0.2) return "";
+  return `${(state.session.count / minutes).toFixed(1)} / min this session`;
+}
+
+// ---------------- focus mode (review queue)
+function focusParams(offset, limit) {
+  const p = new URLSearchParams({ offset, limit, labeled: "no" });
+  for (const [id, key] of [["ff-reason", "reason"], ["ff-shop", "shop"], ["ff-band", "band"]]) {
+    if ($("#" + id).value) p.set(key, $("#" + id).value);
+  }
   return p;
 }
 
+async function loadFocus(reset) {
+  if (state.focus.loading) return;
+  state.focus.loading = true;
+  try {
+    if (reset) { state.focus.buffer = []; state.focus.index = 0; state.focus.done = 0; }
+    // Always page from 0: labelled pairs leave the `labeled=no` result set, so a growing
+    // offset would skip over the very pairs that slid down into it.
+    const data = await api("/api/queue?" + focusParams(0, 40));
+    state.focus.buffer = data.items;
+    state.focus.total = data.total;
+    state.focus.index = 0;
+  } finally {
+    state.focus.loading = false;
+  }
+  renderFocus();
+}
+
+function renderFocus() {
+  const view = state.focus;
+  const item = view.buffer[view.index];
+  $("#ff-rate").textContent = sessionRate() || `${fmt(view.total)} unlabeled`;
+  const remaining = Math.max(0, view.total - view.done);
+  $("#focus-count").textContent = `${fmt(remaining)} left · ${fmt(state.session.count)} done this session`;
+  $("#focus-bar").style.width = view.total ? `${(view.done / view.total) * 100}%` : "0%";
+  if (!item) {
+    $("#focus-card").innerHTML = view.total
+      ? '<div class="empty">Loading…</div>'
+      : '<div class="empty">Queue is empty for this filter. 🎉</div>';
+    if (view.total && !view.loading) loadFocus(false);
+    return;
+  }
+  $("#focus-card").innerHTML = pairHtml(item, true);
+  wireActions($("#focus-card"), item, "focus");
+}
+
+function wireActions(root, item, mode) {
+  root.querySelectorAll("[data-decision]").forEach((button) => {
+    button.onclick = async () => {
+      await applyLabel(item, button.dataset.decision, mode);
+      advance(mode);
+    };
+  });
+  const undo = root.querySelector('[data-action="undo"]');
+  if (undo) undo.onclick = () => undoLast();
+  const open = root.querySelector('[data-action="open"]');
+  if (open) open.onclick = () => openBoth(item);
+}
+
+function openBoth(item) {
+  for (const side of [item.left, item.right]) {
+    if (side.url) window.open(side.url, "_blank", "noopener");
+  }
+}
+
+function advance(mode) {
+  const view = state[mode];
+  view.index += 1;
+  view.done += 1;
+  if (mode === "focus") {
+    if (view.index >= view.buffer.length - 3) loadFocus(false);
+    else renderFocus();
+  } else {
+    if (view.index >= view.buffer.length - 3) loadTruth(false);
+    else renderTruth();
+  }
+  loadHeadline();
+}
+
+// ---------------- ground truth
+function truthParams(offset, limit) {
+  const p = new URLSearchParams({ offset, limit, labeled: "no" });
+  if ($("#gt-stratum").value) p.set("stratum", $("#gt-stratum").value);
+  return p;
+}
+
+async function loadTruth(reset) {
+  if (state.truth.loading) return;
+  state.truth.loading = true;
+  try {
+    if (reset) { state.truth.buffer = []; state.truth.index = 0; state.truth.done = 0; }
+    const data = await api("/api/groundtruth?" + truthParams(0, 40));
+    state.truth.buffer = data.items;
+    state.truth.total = data.total;
+    state.truth.index = 0;
+  } finally {
+    state.truth.loading = false;
+  }
+  renderTruth();
+  loadTruthStats();
+}
+
+async function loadTruthStats() {
+  const stats = await api("/api/groundtruth/stats");
+  const select = $("#gt-stratum");
+  if (select.options.length <= 1) {
+    for (const s of stats.strata) {
+      select.insertAdjacentHTML("beforeend",
+        `<option value="${esc(s.stratum)}">${esc(s.stratum)} (${fmt(s.total)})</option>`);
+    }
+  }
+  $("#truth-strata").innerHTML = stats.strata.map((s) => `
+    <div class="stat">
+      <div class="value">${s.agreement == null ? "—" : pct(s.agreement)}</div>
+      <div class="label">${esc(s.stratum)}<br>${fmt(s.labeled)} / ${fmt(s.total)} labeled</div>
+      <div class="bar" style="margin-top:8px"><i style="width:${s.total ? (s.labeled / s.total) * 100 : 0}%"></i></div>
+    </div>`).join("")
+    || '<div class="empty" style="grid-column:1/-1">No frame yet — run <code>matcher groundtruth</code>.</div>';
+}
+
+function renderTruth() {
+  const view = state.truth;
+  const item = view.buffer[view.index];
+  $("#gt-rate").textContent = sessionRate() || `${fmt(view.total)} unlabeled`;
+  const remaining = Math.max(0, view.total - view.done);
+  $("#truth-count").textContent = `${fmt(remaining)} left in frame`;
+  $("#truth-bar").style.width = view.total ? `${(view.done / view.total) * 100}%` : "0%";
+  if (!item) {
+    $("#truth-card").innerHTML = view.total
+      ? '<div class="empty">Loading…</div>'
+      : '<div class="empty">Nothing unlabeled in this stratum.</div>';
+    if (view.total && !view.loading) loadTruth(false);
+    return;
+  }
+  $("#truth-card").innerHTML = pairHtml(item, true);
+  wireActions($("#truth-card"), item, "truth");
+}
+
+// ---------------- keyboard
+document.addEventListener("keydown", (event) => {
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(event.target.tagName) || event.metaKey || event.ctrlKey) return;
+  const mode = state.tab === "focus" ? "focus" : state.tab === "truth" ? "truth" : null;
+  if (!mode) return;
+  const key = event.key.toLowerCase();
+  if (key === "u") { event.preventDefault(); return void undoLast(); }
+  const view = state[mode];
+  const item = view.buffer[view.index];
+  if (!item) return;
+  if (key === "o") { event.preventDefault(); return openBoth(item); }
+  const decision = { a: "exact_match", f: "same_family", r: "reject", s: "skip" }[key];
+  if (!decision) return;
+  event.preventDefault();
+  applyLabel(item, decision, mode).then(() => advance(mode));
+});
+
+// ---------------- queue (list)
+async function loadFacets() {
+  const facets = await api("/api/queue/facets");
+  for (const id of ["#f-reason", "#ff-reason"]) {
+    const select = $(id);
+    if (select.options.length <= 1) {
+      for (const r of facets.reasons) {
+        select.insertAdjacentHTML("beforeend",
+          `<option value="${esc(r.reason)}">${esc(r.reason)} (${fmt(r.n)})</option>`);
+      }
+    }
+  }
+  for (const id of ["#f-shop", "#ff-shop"]) {
+    const select = $(id);
+    if (select.options.length <= 1) {
+      for (const s of facets.shops) {
+        if (s.shop) select.insertAdjacentHTML("beforeend",
+          `<option value="${esc(s.shop)}">${esc(s.shop)} (${fmt(s.n)})</option>`);
+      }
+    }
+  }
+}
+
+async function loadHeadline() {
+  const facets = await api("/api/queue/facets");
+  const remaining = facets.total - facets.labeled;
+  $("#headline").innerHTML =
+    `<span><b>${fmt(facets.labeled)}</b> / ${fmt(facets.total)} labeled</span>` +
+    `<span><b>${fmt(remaining)}</b> left</span>` +
+    (sessionRate() ? `<span>${esc(sessionRate())}</span>` : "");
+}
+
 async function loadQueue() {
-  const data = await api("/api/queue?" + queueParams());
-  state.queue.items = data.items; state.queue.total = data.total;
+  const p = new URLSearchParams({ offset: state.queue.offset, limit: state.queue.limit });
+  for (const [id, key] of [["f-reason", "reason"], ["f-shop", "shop"], ["f-band", "band"], ["f-labeled", "labeled"]]) {
+    if ($("#" + id).value) p.set(key, $("#" + id).value);
+  }
+  const data = await api("/api/queue?" + p);
+  state.queue.total = data.total;
   $("#f-count").textContent = fmt(data.total) + " pairs match filter";
   const page = Math.floor(state.queue.offset / state.queue.limit) + 1;
   const pages = Math.max(1, Math.ceil(data.total / state.queue.limit));
-  $("#q-page").textContent = `page ${page} / ${pages}`;
+  $("#q-page").textContent = `page ${fmt(page)} / ${fmt(pages)}`;
   $("#q-prev").disabled = state.queue.offset === 0;
   $("#q-next").disabled = state.queue.offset + state.queue.limit >= data.total;
-  $("#queue-list").innerHTML = data.items.length
-    ? data.items.map(renderPair).join("")
+  const list = $("#queue-list");
+  list.innerHTML = data.items.length
+    ? data.items.map((item) => pairHtml(item, false)).join("")
     : '<div class="empty">Nothing matches this filter.</div>';
-  loadFacets();
-}
-
-function card(p) {
-  const attrs = Object.entries(p.attrs || {}).slice(0, 10)
-    .map(([k, v]) => `<span class="pill">${esc(k)}: ${esc(Array.isArray(v) ? v.join(" ") : v)}</span>`).join("");
-  return `<div class="card">
-    <div class="shop">${esc(p.shop)}</div>
-    <div class="title"><a href="${esc(p.url || "#")}" target="_blank" rel="noopener">${esc(p.title)}</a></div>
-    <div class="meta">brand <b>${esc(p.brand || "—")}</b> · sku <b>${esc(p.sku || "—")}</b> ·
-      price <b>${fmt(p.price)}</b> · ${esc(p.stock_status || "")}</div>
-    <div class="attrs">${attrs}</div>
-  </div>`;
-}
-
-function renderPair(item) {
-  const conf = item.rule_confidence;
-  const conflicts = (item.rule_conflicts || [])
-    .map((c) => `<span class="pill red">${esc(c)}</span>`).join("");
-  const matched = (item.matched_attributes || []).slice(0, 6)
-    .map((c) => `<span class="pill green">${esc(c)}</span>`).join("");
-  const ai = item.ai_judgement
-    ? `<span class="pill amber">AI: ${esc(item.ai_judgement.relationship)} ${pct(item.ai_judgement.confidence)}</span>`
-    : "";
-  const labelPill = item.label
-    ? `<span class="pill green">labeled: ${esc(item.label.decision)}</span>` : "";
-  return `<div class="pair ${item.label ? "labeled" : ""}" data-pair="${esc(item.pair_id)}"
-        data-left="${esc(item.left.id)}" data-right="${esc(item.right.id)}">
-    <div class="pair-head">
-      <span class="pill">conf ${conf == null ? "—" : conf.toFixed(2)}</span>
-      ${item.reranker_score != null ? `<span class="pill">rerank ${item.reranker_score.toFixed(2)}</span>` : ""}
-      <span class="pill">${esc(item.review_reason)}</span>
-      ${ai} ${matched} ${conflicts} ${labelPill}
-    </div>
-    <div class="cards">${card(item.left)}${card(item.right)}</div>
-    <div class="actions">
-      <button class="btn-match" onclick="label(this,'exact_match')">Match (A)</button>
-      <button class="btn-family" onclick="label(this,'same_family')">Family (F)</button>
-      <button class="btn-reject" onclick="label(this,'reject')">Reject (R)</button>
-      <button class="btn-skip" onclick="label(this,'skip')">Skip (S)</button>
-    </div>
-  </div>`;
-}
-
-async function label(el, decision) {
-  const pair = el.closest(".pair");
-  await post("/api/label", {
-    pair_id: pair.dataset.pair, left_id: pair.dataset.left, right_id: pair.dataset.right,
-    decision, reviewer: "human",
+  data.items.forEach((item) => {
+    const node = list.querySelector(`[data-pair="${CSS.escape(item.pair_id)}"]`);
+    if (!node) return;
+    node.querySelectorAll("[data-decision]").forEach((button) => {
+      button.onclick = async () => {
+        await applyLabel(item, button.dataset.decision, "focus");
+        node.classList.add("labeled");
+        loadHeadline();
+      };
+    });
   });
-  pair.classList.add("labeled");
-  const next = document.querySelector(".pair:not(.labeled)");
-  if (next) next.scrollIntoView({ behavior: "smooth", block: "center" });
-  else if ($("#f-labeled").value === "no") loadQueue();
   loadFacets();
 }
-
-document.addEventListener("keydown", (e) => {
-  if (state.tab !== "queue" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
-  const map = { a: "exact_match", r: "reject", f: "same_family", s: "skip" };
-  const decision = map[e.key.toLowerCase()];
-  if (!decision) return;
-  const pair = document.querySelector(".pair:not(.labeled) .actions button");
-  if (pair) label(pair, decision);
-});
 
 ["f-reason", "f-shop", "f-band", "f-labeled"].forEach((id) =>
-  $("#" + id).onchange = () => { state.queue.offset = 0; loadQueue(); });
+  ($("#" + id).onchange = () => { state.queue.offset = 0; loadQueue(); }));
+["ff-reason", "ff-shop", "ff-band"].forEach((id) =>
+  ($("#" + id).onchange = () => loadFocus(true)));
+$("#gt-stratum").onchange = () => loadTruth(true);
 $("#q-prev").onclick = () => { state.queue.offset = Math.max(0, state.queue.offset - state.queue.limit); loadQueue(); };
 $("#q-next").onclick = () => { state.queue.offset += state.queue.limit; loadQueue(); };
 
@@ -300,55 +680,61 @@ async function loadClusters() {
   $("#c-count").textContent = fmt(data.total) + " clusters";
   const page = Math.floor(state.clusters.offset / state.clusters.limit) + 1;
   const pages = Math.max(1, Math.ceil(data.total / state.clusters.limit));
-  $("#c-page").textContent = `page ${page} / ${pages}`;
+  $("#c-page").textContent = `page ${fmt(page)} / ${fmt(pages)}`;
   $("#c-prev").disabled = state.clusters.offset === 0;
   $("#c-next").disabled = state.clusters.offset + state.clusters.limit >= data.total;
   $("#cluster-rows").innerHTML = data.items.map((c) => `
-    <tr class="clickable" onclick="openCluster('${esc(c.cluster_id)}')">
+    <tr class="clickable" data-cluster="${esc(c.cluster_id)}">
       <td>${esc(c.canonical_title || c.cluster_id)}</td>
       <td>${esc(c.canonical_brand || "—")}</td>
-      <td>${c.size}</td>
-      <td>${c.shops.map((s) => `<span class="pill">${esc(s)}</span>`).join(" ")}</td>
+      <td>${fmt(c.size)}</td>
+      <td>${c.shops.slice(0, 6).map((s) => `<span class="pill">${esc(s)}</span>`).join(" ")}${c.shops.length > 6 ? ` <span class="pill">+${c.shops.length - 6}</span>` : ""}</td>
       <td>${c.min_confidence == null ? "—" : c.min_confidence.toFixed(2)}</td>
     </tr>`).join("") || '<tr><td colspan="5" class="empty">No clusters.</td></tr>';
+  $("#cluster-rows").querySelectorAll("[data-cluster]").forEach((row) =>
+    (row.onclick = () => openCluster(row.dataset.cluster)));
 }
 
 async function openCluster(id) {
   const c = await api("/api/clusters/" + encodeURIComponent(id));
-  const members = Object.entries(c.members || {}).map(([shop, ms]) => ms.map((m) => `
+  const rows = Object.entries(c.members || {}).map(([shop, members]) => members.map((m) => `
     <tr><td><span class="pill">${esc(shop)}</span></td>
         <td><a href="${esc(m.url || "#")}" target="_blank" rel="noopener" style="color:var(--text)">${esc(m.title)}</a></td>
-        <td>${fmt(m.price)}</td><td>${esc(m.stock_status || "")}</td></tr>`).join("")).join("");
-  $("#modal-root").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()">
+        <td>${money(m.price)}</td><td>${esc(m.stock_status || "")}</td></tr>`).join("")).join("");
+  $("#modal-root").innerHTML = `<div class="modal-bg" id="modal-bg">
     <div class="modal">
       <h3>${esc(c.canonical_title || c.cluster_id)}</h3>
-      <div class="meta" style="margin-bottom:10px">
-        ${esc(c.cluster_id)} · size ${c.size} · min confidence ${c.min_confidence == null ? "—" : c.min_confidence.toFixed(2)}
+      <div class="muted" style="margin-bottom:12px">
+        ${esc(c.cluster_id)} · ${fmt(c.size)} products · min confidence
+        ${c.min_confidence == null ? "—" : c.min_confidence.toFixed(2)}
       </div>
       <table><thead><tr><th>Shop</th><th>Title</th><th>Price</th><th>Stock</th></tr></thead>
-      <tbody>${members}</tbody></table>
-      <div style="display:flex;gap:10px;margin-top:14px;justify-content:flex-end">
-        <button class="btn-skip actions-btn" style="background:var(--panel2);color:var(--dim);border:1px solid var(--border);border-radius:8px;padding:7px 16px;cursor:pointer" onclick="closeModal()">Close</button>
-        <button class="danger" onclick="splitCluster('${esc(c.cluster_id)}')">Split cluster (reject all edges)</button>
+      <tbody>${rows}</tbody></table>
+      <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end">
+        <button class="btn-ghost" style="border-radius:8px;padding:8px 16px;cursor:pointer" id="modal-close">Close</button>
+        <button class="danger" id="modal-split">Split cluster (reject all edges)</button>
       </div>
     </div></div>`;
+  $("#modal-bg").onclick = (e) => { if (e.target.id === "modal-bg") closeModal(); };
+  $("#modal-close").onclick = closeModal;
+  $("#modal-split").onclick = () => splitCluster(c.cluster_id);
 }
-
 function closeModal() { $("#modal-root").innerHTML = ""; }
-
 async function splitCluster(id) {
   if (!confirm("Create reject labels for every cross-shop pair in this cluster?")) return;
-  const res = await post("/api/clusters/" + encodeURIComponent(id) + "/split");
-  alert(`Created ${res.reject_labels_created} reject labels. The next run dissolves this cluster.`);
+  const res = await send("/api/clusters/" + encodeURIComponent(id) + "/split");
+  // Don't promise a dissolve the server said it could not deliver: a partially rejected
+  // clique re-merges through the pairs that were never labelled.
+  toast(res.truncated
+    ? `Created ${res.reject_labels_created} of ${res.cross_shop_pairs} reject labels — CAPPED, so this cluster will NOT fully dissolve.`
+    : `Created ${res.reject_labels_created} reject labels — the next run dissolves this cluster.`);
   closeModal();
 }
-
-$("#c-search").oninput = debounce(() => { state.clusters.offset = 0; loadClusters(); }, 350);
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+$("#c-search").oninput = debounce(() => { state.clusters.offset = 0; loadClusters(); }, 320);
 $("#c-minsize").onchange = () => { state.clusters.offset = 0; loadClusters(); };
 $("#c-prev").onclick = () => { state.clusters.offset = Math.max(0, state.clusters.offset - state.clusters.limit); loadClusters(); };
 $("#c-next").onclick = () => { state.clusters.offset += state.clusters.limit; loadClusters(); };
-
-function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
 // ---------------- stats
 async function loadStats() {
@@ -358,21 +744,35 @@ async function loadStats() {
     ["Queue pairs", fmt(q.total)], ["Labeled", fmt(q.labeled)],
     ["Remaining", fmt(q.total - q.labeled)],
     ["Clusters", fmt(r.clusters)], ["Matched products", fmt(r.matched_products)],
-    ["Unmatched", fmt(r.unmatched)],
-    ["Reranker matched", fmt(r.reranker_accepted)], ["Classifier matched", fmt(r.classifier_accepted)],
-    ["LLM judged", fmt(r.ai_judged)], ["Spend", r.spend_usd != null ? "$" + r.spend_usd : "—"],
+    ["Unmatched", fmt(r.unmatched)], ["Families", fmt(r.families)],
+    ["Reranker matched", fmt(r.reranker_accepted)],
+    ["LLM judged", fmt(r.ai_judged)],
+    ["This run", r.spend_usd != null ? "$" + money(r.spend_usd) : "—"],
+    ["Lifetime spend", r.lifetime_spend_usd != null ? "$" + money(r.lifetime_spend_usd) : "—"],
+    ["Recall sweeps", fmt(r.recall_sweeps)],
   ];
-  $("#stat-cards").innerHTML = cards.map(([l, v]) =>
-    `<div class="stat"><div class="value">${v}</div><div class="label">${l}</div></div>`).join("");
-  $("#stat-reasons").innerHTML = q.reasons.map((x) =>
-    `<tr><td>${esc(x.reason)}</td><td>${fmt(x.n)}</td></tr>`).join("") || "<tr><td colspan=2>—</td></tr>";
-  $("#stat-decisions").innerHTML = q.decisions.map((x) =>
-    `<tr><td>${esc(x.decision)}</td><td>${fmt(x.n)}</td></tr>`).join("") || "<tr><td colspan=2>—</td></tr>";
-  $("#stat-throughput").innerHTML = q.throughput.map((x) =>
-    `<tr><td>${esc(x.day)}</td><td>${fmt(x.n)}</td></tr>`).join("") || "<tr><td colspan=2>—</td></tr>";
+  $("#stat-cards").innerHTML = cards.map(([label, value]) =>
+    `<div class="stat"><div class="value">${value}</div><div class="label">${label}</div></div>`).join("");
+  const rows = (list, cols) => list.map((x) =>
+    `<tr>${cols.map((c) => `<td>${c === "n" ? fmt(x[c]) : esc(x[c])}</td>`).join("")}</tr>`).join("")
+    || '<tr><td colspan="2">—</td></tr>';
+  $("#stat-reasons").innerHTML = rows(q.reasons, ["reason", "n"]);
+  $("#stat-decisions").innerHTML = rows(q.decisions, ["decision", "n"]);
+  $("#stat-throughput").innerHTML = rows(q.throughput, ["day", "n"]);
 }
 
-loadQueue();
+// ---------------- tabs
+const TABS = ["focus", "queue", "truth", "clusters", "stats"];
+document.querySelectorAll("nav button").forEach((button) => (button.onclick = () => {
+  state.tab = button.dataset.tab;
+  document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("active", b === button));
+  TABS.forEach((t) => ($("#tab-" + t).style.display = t === state.tab ? "" : "none"));
+  ({ focus: () => loadFocus(true), queue: loadQueue, truth: () => loadTruth(true),
+     clusters: loadClusters, stats: loadStats }[state.tab])();
+}));
+
+loadFacets().then(() => loadFocus(true));
+loadHeadline();
 </script>
 </body>
 </html>

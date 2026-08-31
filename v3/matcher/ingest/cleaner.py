@@ -33,16 +33,40 @@ OLD_PRICE_KEYS = {"old_price", "regular_price", "list_price", "prix_barre"}
 STOCK_KEYS = {"availability", "available", "stock", "in_stock", "store_availability", "is_available"}
 CATEGORY_KEYS = {"top_category", "category", "categorie", "main_category"}
 
+# Markers that only ever appear on an error/blocked page. Every entry here must be a
+# phrase that cannot occur inside a real product name, because this filter runs before
+# anything else and a false positive deletes the product outright -- it is never
+# retrieved, never scored, and shows up nowhere downstream, not even as "unmatched".
+#
+# The 2026-08-30 catalog lost 1,397 real products (0.9%) to the previous version of this
+# set, which matched bare substrings:
+#   "404"      -> 989 products whose SKU or URL contains it: Beper Md404, SBOX H-404C,
+#                 Tefal e3080404, Canon MAXIFY GX4040.
+#   "forbidden"->   8 copies of the game Horizon Forbidden West.
+#   "erreur"   -> 400 products whose French description says "code erreur"/"sans erreur".
+# None of them were error pages. Status codes and the word "forbidden" now only count as
+# part of an explicit error phrase.
 ERROR_HINTS = {
     "not_a_product",
     "not a product",
     "captcha",
     "access denied",
+    "access forbidden",
+    "403 forbidden",
     "page introuvable",
-    "404",
-    "forbidden",
-    "erreur",
+    "page not found",
+    "404 not found",
+    "erreur 404",
+    "error 404",
 }
+
+# A title that is *only* a status code is an error page; one that contains a status code
+# among real words is a product.
+STATUS_ONLY_TITLE = re.compile(
+    r"^\W*(?:http\W*)?(?:erreur|error)?\W*(?:400|403|404|500|502|503)\W*"
+    r"(?:not found|introuvable|forbidden|error|erreur)?\W*$",
+    re.I,
+)
 LISTING_SEGMENTS = {
     "marque",
     "brand",
@@ -174,9 +198,10 @@ def canonicalize_shop(shop, rows, min_title_chars=3):
 
         title, title_source = _extract_title(flat)
         url = _first_value(flat, URL_KEYS)
+        identity_text = normalize_free_text(" ".join([title, url]))
         probe_text = normalize_free_text(" ".join([title, url, _first_value(flat, DESC_KEYS)]))
 
-        if _is_non_product(url, title, probe_text, min_title_chars):
+        if _is_non_product(url, title, identity_text, probe_text, min_title_chars):
             quarantine.append(
                 {
                     "shop": shop,
@@ -315,11 +340,22 @@ def _first_value(flat, keys):
     return ""
 
 
-def _is_non_product(url, title, probe_text, min_title_chars):
-    if any(hint in probe_text for hint in ERROR_HINTS):
+def _is_non_product(url, title, identity_text, probe_text, min_title_chars):
+    """Reject error/listing pages, keeping every real product.
+
+    `identity_text` is title + URL; `probe_text` also folds in the description. The
+    description is only consulted when the title is unusable, because product copy
+    legitimately contains almost any phrase -- checking it unconditionally is what
+    deleted 400 real products whose specs mentioned "code erreur".
+    """
+    if STATUS_ONLY_TITLE.match(title or "") and title:
+        return True
+    if any(hint in identity_text for hint in ERROR_HINTS):
         return True
     if title and len(title) >= min_title_chars:
         return False
+    if any(hint in probe_text for hint in ERROR_HINTS):
+        return True
     if not url:
         return True
     parsed = urllib.parse.urlparse(url)
@@ -355,7 +391,23 @@ def _stable_id(shop, url, row):
 def _parse_price(value):
     if not value:
         return None
-    text = str(value).replace(" ", "").replace(",", ".")
+    text = str(value).replace(" ", "").replace(" ", "")
+    # When BOTH separators appear, the last one is the decimal point and the other groups
+    # thousands -- "1.299,500" (French) and "1,299.50" (English) are both 1299.5. The old
+    # blanket comma->dot turned "1.299,500" into "1.299.500", whose first regex match is
+    # "1.299": a silent 1000x under-read. Nothing in the current retail export carries a
+    # comma (0 of 103,100 price strings), so this is defensive rather than a repair.
+    #
+    # It cannot rescue imag/koktahome. Their scraper already flattened the separator
+    # upstream, so the exported JSON literally reads "1.379", which is syntactically
+    # identical to affariyet's correct "163.866" (163 dinars 866 millimes -- TND has three
+    # decimal places). No parse-time rule can separate those; it has to be fixed at the
+    # scraper. `price_scale_anomalies` in the export flags the affected shops instead.
+    if "," in text and "." in text:
+        thousands, decimal = (".", ",") if text.rfind(",") > text.rfind(".") else (",", ".")
+        text = text.replace(thousands, "").replace(decimal, ".")
+    else:
+        text = text.replace(",", ".")
     match = re.search(r"(\d+(?:\.\d{1,3})?)", text)
     if not match:
         return None

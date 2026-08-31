@@ -22,31 +22,45 @@ PAID_TIERS = {"go_paid", "paid"}
 GO_ENDPOINT_TIERS = {"go", "go_paid"}
 
 MIN_COOLDOWN = 5.0
-MAX_COOLDOWN = 600.0
+MAX_COOLDOWN = 1800.0  # 30 min ceiling for a model that keeps getting rate limited
 
 
 class ModelState:
-    def __init__(self, name, tier, base_url=None, base_cooldown=30.0):
+    def __init__(self, name, tier, base_url=None, base_cooldown=30.0, failure_cooldown=None):
         self.name = name
         self.tier = tier
         self.base_url = base_url
         self.base_cooldown = base_cooldown
+        # Transport/5xx errors are not quota problems, so they recover faster than a 429.
+        self.failure_cooldown = base_cooldown if failure_cooldown is None else failure_cooldown
         self.cooldown_until = 0.0
         self.consecutive_failures = 0
         self.total_429s = 0
         self.total_failures = 0
-        self.disabled = False
+        self.breaker_until = 0.0
+        self.breaker_trips = 0
         self.requests = 0
         self.successes = 0
 
-    def adaptive_cooldown(self):
+    @property
+    def disabled(self):
+        """Benched by the circuit breaker, but only until `breaker_until`.
+
+        The breaker used to be a tombstone that lasted the whole run. On a run that
+        spans days that is the wrong trade: one transient endpoint outage would send
+        every remaining pair to human review long after the endpoint had healed.
+        """
+        return self.breaker_until > time.time()
+
+    def adaptive_cooldown(self, base=None):
         """Exponential backoff: base * 2^(failures-1), clamped to [min_floor, MAX].
 
         First failure uses the base cooldown; each subsequent failure doubles it.
         """
-        floor = min(MIN_COOLDOWN, self.base_cooldown)
+        base = self.base_cooldown if base is None else base
+        floor = min(MIN_COOLDOWN, base)
         multiplier = 2 ** max(0, self.consecutive_failures - 1)
-        return min(MAX_COOLDOWN, max(floor, self.base_cooldown * multiplier))
+        return min(MAX_COOLDOWN, max(floor, base * multiplier))
 
     def report_success(self):
         """Success halves the failure counter so cooldown shrinks back to normal."""
@@ -66,9 +80,13 @@ class ModelState:
         """Transport error: shorter cooldown than 429, but still escalates."""
         self.total_failures += 1
         self.consecutive_failures += 1
-        self.cooldown_until = time.time() + self.adaptive_cooldown()
+        self.cooldown_until = time.time() + self.adaptive_cooldown(self.failure_cooldown)
         if self.consecutive_failures >= circuit_breaker_failures:
-            self.disabled = True
+            # Bench for the maximum cooldown, then re-arm with a clean slate: it takes
+            # another full run of consecutive failures to trip again.
+            self.breaker_trips += 1
+            self.breaker_until = time.time() + MAX_COOLDOWN
+            self.consecutive_failures = 0
 
 
 class BudgetExceeded(RuntimeError):
@@ -97,9 +115,24 @@ class ModelRouter:
                 if tier_discovered is not None and name not in tier_discovered:
                     continue
                 self.models.append(
-                    ModelState(name, tier, base_url=base_url, base_cooldown=ai_config.cooldown_seconds)
+                    ModelState(
+                        name,
+                        tier,
+                        base_url=base_url,
+                        base_cooldown=ai_config.cooldown_seconds,
+                        failure_cooldown=getattr(ai_config, "failure_cooldown_seconds", None),
+                    )
                 )
-        self.spent_usd = state_db.total_spend() if state_db else 0.0
+        # Per-RUN spend, not lifetime. `total_spend()` sums the ledger over every run ever
+        # executed, so each new run started already "having spent" everything its
+        # predecessors did -- $3,204.79 of the $12,000 cap on 2026-08-30, climbing every
+        # time. That guard was going to fire mid-run eventually, and a budget stop is not
+        # graceful degradation: `pick()` starts refusing paid models and every remaining
+        # pair falls through to human review, silently changing the results. The budget is
+        # a per-run runaway guard, so it is measured per run. Lifetime spend is still
+        # tracked and reported, it just no longer gates anything.
+        self.spent_usd = 0.0
+        self.lifetime_usd = state_db.total_spend() if state_db else 0.0
 
     def pick(self):
         """Return the best available ModelState, honoring tier order, cooldowns, quotas, budget."""
@@ -107,10 +140,11 @@ class ModelRouter:
         shortest_wait = None
         with self._lock:
             for model in self.models:
-                if model.disabled:
-                    continue
-                if model.cooldown_until > now:
-                    wait = model.cooldown_until - now
+                # A benched model is cooling, not gone, so its remaining bench time
+                # counts toward the shortest wait the caller should sleep for.
+                until = max(model.cooldown_until, model.breaker_until)
+                if until > now:
+                    wait = until - now
                     shortest_wait = wait if shortest_wait is None else min(shortest_wait, wait)
                     continue
                 if model.tier == "go" and not self._take_go_slot(model.name):
@@ -143,6 +177,7 @@ class ModelRouter:
             model.requests += 1
             model.report_success()
             self.spent_usd += cost
+            self.lifetime_usd += cost
         if self.db:
             self.db.add_ledger_entry(run_id, model.name, model.tier, 1, input_tokens, output_tokens, cost)
         return cost
@@ -163,8 +198,8 @@ class ModelRouter:
             rows = []
             for model in self.models:
                 status = "ok"
-                if model.disabled:
-                    status = "disabled"
+                if model.breaker_until > now:
+                    status = f"benched {model.breaker_until - now:.0f}s"
                 elif model.cooldown_until > now:
                     status = f"cooldown {model.cooldown_until - now:.0f}s"
                 rows.append(
@@ -178,4 +213,10 @@ class ModelRouter:
                         "failures": model.total_failures,
                     }
                 )
-            return {"models": rows, "spent_usd": round(self.spent_usd, 4), "budget_usd": self.budget_usd}
+            return {
+                "models": rows,
+                "spent_usd": round(self.spent_usd, 4),
+                "budget_usd": self.budget_usd,
+                # Reported so the ledger total stays visible; it is not what the guard reads.
+                "lifetime_usd": round(self.lifetime_usd, 4),
+            }

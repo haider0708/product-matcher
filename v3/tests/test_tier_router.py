@@ -88,6 +88,30 @@ def test_circuit_breaker_disables_model():
     assert router.pick().name != first.name
 
 
+def test_circuit_breaker_rearms_after_the_bench_expires(monkeypatch):
+    """A tripped breaker must be a long cooldown, not a tombstone.
+
+    A run spanning days outlives any transient endpoint outage, so a model that was
+    benched has to come back on its own; otherwise every later pair silently falls
+    through to human review.
+    """
+    monkeypatch.setattr("matcher.ai.tiers.MAX_COOLDOWN", 0.3)
+    router = ModelRouter(make_config(tiers={"free": ["only-model"]}), FakeDB(), budget_usd=20.0)
+    model = router.pick()
+    router.report_failure(model)
+    router.report_failure(model)
+    assert model.disabled and model.breaker_trips == 1
+    with pytest.raises(NoModelAvailable):
+        router.pick()
+
+    time.sleep(0.35)
+    assert not model.disabled
+    assert router.pick().name == "only-model"
+    # Re-armed with a clean slate: it takes another full run of failures to trip.
+    router.report_failure(model)
+    assert not model.disabled
+
+
 def test_go_quota_window_falls_to_free():
     router = ModelRouter(make_config(), FakeDB(), budget_usd=20.0)
     assert router.pick().tier == "go"

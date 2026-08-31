@@ -12,9 +12,16 @@ SYSTEM_PROMPT = (
     "- reject: different products (different brand, model, or category).\n"
     "- needs_human: genuinely ambiguous even with the evidence given.\n"
     "Be precise: when variant facts conflict, never answer exact_match. "
-    'Respond ONLY with JSON: {"items":[{"pair_id":"...","relationship":"...",'
-    '"confidence":0.0,"reason":"short reason","conflicts":["..."]}]}. '
-    "One item per input pair, keep reasons under 25 words."
+    # Terse verdict shape. Nothing downstream reads a reason or an echoed conflicts
+    # list -- pipeline.py routes on relationship + confidence alone and reads both
+    # optional fields with a default -- but they were most of the output tokens, and
+    # output is billed at 5x input. "id" is the pair's 1-based position in the input
+    # rather than its pair_id, which is a 60+ character double hash.
+    'Respond ONLY with JSON: {"items":[{"id":1,"rel":"exact_match","conf":0.95}]}. '
+    '"rel" is one of exact_match|same_family|related|reject|needs_human. '
+    '"conf" is your confidence as a decimal between 0.0 and 1.0. '
+    "Emit exactly one item per input pair, in the same order. "
+    "No prose, no explanations, no markdown, no extra keys."
 )
 
 
@@ -33,14 +40,21 @@ def product_view(product):
 
 
 def batch_user_prompt(pairs, products_by_id):
-    """pairs: list of ai_queue payloads."""
+    """pairs: list of ai_queue payloads.
+
+    Pairs are addressed by 1-based position, not by pair_id. A pair_id is two joined
+    content hashes (~60 chars of hex that tokenizes poorly), and the model has to echo
+    the identifier back on every verdict, so it is paid for twice per pair. The index
+    carries the same information for one token. parse_batch_response maps it back
+    using the same ordering this function iterates.
+    """
     items = []
-    for pair in pairs:
+    for index, pair in enumerate(pairs, start=1):
         left = products_by_id[pair["left_id"]]
         right = products_by_id[pair["right_id"]]
         items.append(
             {
-                "pair_id": pair["pair_id"],
+                "id": index,
                 "left": product_view(left),
                 "right": product_view(right),
                 "rule_hints": {

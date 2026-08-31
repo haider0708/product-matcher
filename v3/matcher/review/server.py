@@ -1,6 +1,7 @@
 """Human review web app v2: paginated SQLite-backed queue, cluster browser
 with split action, and a stats panel. No more monolithic JSON payloads."""
 
+from contextlib import asynccontextmanager
 from itertools import combinations
 from pathlib import Path
 
@@ -26,8 +27,16 @@ class LabelRequest(BaseModel):
 
 
 def create_app(cfg):
-    app = FastAPI(title="Matcher v3 Review", docs_url=None, redoc_url=None)
     db = StateDB(cfg.state_db_path)
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        # `@app.on_event("shutdown")` is deprecated and slated for removal; the sqlite
+        # handle has to be closed on the way out either way or WAL files linger.
+        yield
+        db.close()
+
+    app = FastAPI(title="Matcher v3 Review", docs_url=None, redoc_url=None, lifespan=lifespan)
     clusters_cache = {"mtime": None, "clusters": None}
 
     def load_clusters():
@@ -89,6 +98,33 @@ def create_app(cfg):
             request.reviewer,
         )
         return {"ok": True}
+
+    @app.delete("/api/label/{pair_id:path}")
+    def unlabel(pair_id: str):
+        """Undo. Labels override the pipeline on the next run, so a keyboard misfire
+        is a durable data error unless it can be taken back."""
+        return {"ok": True, "removed": db.delete_label(pair_id)}
+
+    # ------------------------------------------------ ground truth
+
+    @app.get("/api/groundtruth")
+    def ground_truth(
+        offset: int = Query(0, ge=0),
+        limit: int = Query(50, ge=1, le=500),
+        stratum: str = Query(None),
+        labeled: str = Query(None, pattern="^(yes|no)$"),
+    ):
+        items, total = db.query_ground_truth(
+            offset=offset,
+            limit=limit,
+            stratum=stratum or None,
+            labeled=None if labeled is None else (labeled == "yes"),
+        )
+        return {"items": items, "total": total, "offset": offset, "limit": limit}
+
+    @app.get("/api/groundtruth/stats")
+    def ground_truth_stats():
+        return db.ground_truth_stats()
 
     # ------------------------------------------------ cluster browser
 
@@ -155,12 +191,13 @@ def create_app(cfg):
             for shop, shop_members in target.get("members", {}).items()
             for member in shop_members
         ]
+        cross_shop = [
+            (id_a, id_b)
+            for (shop_a, id_a), (shop_b, id_b) in combinations(members, 2)
+            if shop_a != shop_b
+        ]
         created = 0
-        for (shop_a, id_a), (shop_b, id_b) in combinations(members, 2):
-            if shop_a == shop_b:
-                continue
-            if created >= MAX_SPLIT_EDGES:
-                break
+        for id_a, id_b in cross_shop[:MAX_SPLIT_EDGES]:
             left, right = sorted([id_a, id_b])
             db.save_label(
                 pair_id(left, right),
@@ -171,7 +208,27 @@ def create_app(cfg):
                 "human:split",
             )
             created += 1
-        return {"ok": True, "reject_labels_created": created}
+        # Truncation has to be reported, not just applied. Rejecting a SUBSET of a clique
+        # does not dissolve it: the pairs left unlabelled are still accepted edges, and
+        # union-find will merge the whole thing back together through them. The reviewer
+        # was told "the next run dissolves this cluster" while the opposite happened, and
+        # the cap bites precisely on the biggest clusters -- the ones most worth splitting.
+        # 12 of the 18,261 clusters in the last run exceed it, the largest at 1,123 edges.
+        truncated = len(cross_shop) > created
+        return {
+            "ok": True,
+            "reject_labels_created": created,
+            "cross_shop_pairs": len(cross_shop),
+            "truncated": truncated,
+            "dissolves": not truncated,
+            "note": (
+                f"only {created} of {len(cross_shop):,} cross-shop pairs were labelled "
+                f"(cap {MAX_SPLIT_EDGES}); the cluster will NOT fully dissolve, because the "
+                "unlabelled pairs remain accepted edges and will re-merge it"
+            )
+            if truncated
+            else None,
+        }
 
     # ------------------------------------------------ stats
 
@@ -186,10 +243,6 @@ def create_app(cfg):
     def summary():
         summary_path = cfg.output_root / "latest" / "run_summary.json"
         return read_json(summary_path) if summary_path.exists() else {}
-
-    @app.on_event("shutdown")
-    def shutdown():
-        db.close()
 
     return app
 

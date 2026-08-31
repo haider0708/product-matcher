@@ -3,6 +3,8 @@
 import re
 from collections import defaultdict
 
+from ..normalize.attributes import sourcing_of
+
 HARD_CONFLICTS = {
     "brand_conflict",
     "cpu_conflict",
@@ -11,6 +13,7 @@ HARD_CONFLICTS = {
     "network_conflict",
     "screen_conflict",
     "size_marker_conflict",
+    "sourcing_conflict",
     "tier_conflict",
 }
 
@@ -160,11 +163,18 @@ def _compatibility(left, right, la, ra):
         else:
             conflicts.add("color_conflict")
 
+    # Both sides must declare a tier, like every other conflict rule here. `lt or rt` made
+    # this the sole exception, and tier markers are mined from spec-sheet prose with
+    # TIER_TOKENS = {air, lite, max, mini, plus, pro, se, ultra} -- ordinary French and
+    # technical words. One shop writing "Ultra HD" or "refroidissement a air" in its
+    # specifications was enough to raise a HARD conflict against a byte-identical title at
+    # another shop, rejecting it at confidence 0.05 before the reranker or Opus ever saw
+    # it, and (since hard rejects became clustering constraints) blocking it transitively
+    # too. An unstated tier is unknown, not "no tier".
     lt, rt = set(la.get("tiers") or ()), set(ra.get("tiers") or ())
-    if lt or rt:
+    if lt and rt:
         if lt == rt:
-            if lt:
-                matches.add("tier")
+            matches.add("tier")
         else:
             conflicts.add("tier_conflict")
 
@@ -175,7 +185,21 @@ def _compatibility(left, right, la, ra):
     if bool(la.get("bundle")) != bool(ra.get("bundle")):
         conflicts.add("bundle_marker")
 
+    # Only fires when both sides declare a sourcing and they disagree; an unmarked title
+    # stays unknown rather than being assumed original.
+    lsrc, rsrc = _sourcing(left, la), _sourcing(right, ra)
+    if lsrc and rsrc and lsrc != rsrc:
+        conflicts.add("sourcing_conflict")
+
     return conflicts, matches
+
+
+def _sourcing(product, attrs):
+    """Prefer the ingested attribute; fall back to the title for pre-existing catalogs."""
+    if "sourcing" in attrs:
+        return attrs["sourcing"]
+    tokens = product.get("title_tokens") or (product.get("normalized_title") or "").split()
+    return sourcing_of(tokens)
 
 
 def _model_conflict(la, ra):

@@ -1,9 +1,15 @@
 """Sentence-transformer encoder with GPU auto-detect and content-hash vector cache."""
 
 import json
+import time
 from pathlib import Path
 
 import numpy as np
+
+# How often the vector cache is checkpointed mid-encode. Each flush rewrites the
+# whole matrix, so this trades a few seconds of IO against how much CPU work an
+# interrupted run has to redo.
+CACHE_FLUSH_SECONDS = 900.0
 
 from ..normalize.attributes import flatten_specs
 from ..util import sha256_text
@@ -58,13 +64,24 @@ class Encoder:
         if device == "auto":
             device = "cuda" if torch.cuda.is_available() else "cpu"
         self.device = device
-        model_name = self.requested_model
-        if device == "cpu" and self.fallback_model:
-            # Large multilingual models are too slow on CPU for 166K items.
-            model_name = self.fallback_model
-        self.model_name = model_name
         model_kwargs = {"torch_dtype": torch.float16} if device == "cuda" else {}
-        self._model = SentenceTransformer(model_name, device=device, model_kwargs=model_kwargs)
+        # Only a genuine load failure downgrades the embedder. Running on CPU does
+        # NOT: the fallback is a far weaker multilingual model, and embedding recall
+        # decides which pairs the rest of the pipeline ever gets to see, so silently
+        # swapping it would quietly cost matches. CPU is slower, not less correct —
+        # and the vector cache makes it a one-time cost.
+        try:
+            self._model = SentenceTransformer(
+                self.requested_model, device=device, model_kwargs=model_kwargs
+            )
+            self.model_name = self.requested_model
+        except Exception:
+            if not self.fallback_model:
+                raise
+            self._model = SentenceTransformer(
+                self.fallback_model, device=device, model_kwargs=model_kwargs
+            )
+            self.model_name = self.fallback_model
         return self._model
 
     def encode_products(self, products, progress=None):
@@ -94,22 +111,48 @@ class Encoder:
         if missing:
             model = self._load_model()
             batch = self.batch_size
-            encoded_chunks = []
+            # Encoding the full catalogue on CPU runs for hours, and the cache used
+            # to be written only after the very last chunk — one interruption threw
+            # all of it away. Flush periodically instead, recording only the keys
+            # actually encoded so a partial flush is never mistaken for a full one.
+            store_meta = dict(cached_meta)
+            store_chunks = (
+                [cached_vectors] if cached_vectors is not None and cached_vectors.size else []
+            )
+            next_row = sum(chunk.shape[0] for chunk in store_chunks)
+            last_flush = time.monotonic()
             for start in range(0, len(missing), batch * 8):
                 chunk_idx = missing[start : start + batch * 8]
-                chunk = model.encode(
-                    [texts[i] for i in chunk_idx],
-                    batch_size=batch,
-                    normalize_embeddings=True,
-                    show_progress_bar=False,
+                encoded = np.asarray(
+                    model.encode(
+                        [texts[i] for i in chunk_idx],
+                        batch_size=batch,
+                        normalize_embeddings=True,
+                        show_progress_bar=False,
+                    ),
+                    dtype=np.float32,
                 )
-                encoded_chunks.append(np.asarray(chunk, dtype=np.float32))
+                for pos, index in enumerate(chunk_idx):
+                    vectors[index] = encoded[pos]
+                    store_meta[keys[index]] = next_row + pos
+                store_chunks.append(encoded)
+                next_row += len(chunk_idx)
+                dim = encoded.shape[1]
+                # Cache keys are derived from requested_model, so never persist
+                # vectors that actually came from the fallback — a later GPU run
+                # would silently reuse them as if they were the real model's.
+                if (
+                    self.model_name == self.requested_model
+                    and time.monotonic() - last_flush >= CACHE_FLUSH_SECONDS
+                ):
+                    store_chunks = [np.vstack(store_chunks)]
+                    self._write_cache(cache_meta_path, cache_vec_path, store_meta, store_chunks[0])
+                    last_flush = time.monotonic()
                 if progress:
                     progress(min(start + batch * 8, len(missing)), len(missing))
-            encoded = np.vstack(encoded_chunks)
-            for pos, index in enumerate(missing):
-                vectors[index] = encoded[pos]
-            dim = encoded.shape[1]
+
+            if self.model_name == self.requested_model:
+                self._write_cache(cache_meta_path, cache_vec_path, store_meta, np.vstack(store_chunks))
 
         if dim is None:
             matrix = np.zeros((0, 0), dtype=np.float32)
@@ -118,7 +161,6 @@ class Encoder:
                 [v if v is not None else np.zeros(dim, dtype=np.float32) for v in vectors]
             ).astype(np.float32)
 
-        self._write_cache(cache_meta_path, cache_vec_path, keys, matrix)
         return matrix, {
             "reused": reused,
             "encoded": len(missing),
@@ -145,7 +187,19 @@ class Encoder:
         except Exception:
             return {}, None
 
-    def _write_cache(self, meta_path, vec_path, keys, matrix):
-        meta = {"model": self.requested_model, "keys": {key: i for i, key in enumerate(keys)}}
-        meta_path.write_text(json.dumps(meta), encoding="utf-8")
-        np.savez_compressed(vec_path, vectors=matrix)
+    def _write_cache(self, meta_path, vec_path, key_rows, matrix):
+        """Write both halves of the cache atomically.
+
+        Rows are append-only, so the row a key maps to never changes; that keeps an
+        old meta consistent with a newer matrix if a crash lands between the two
+        replaces. Uncompressed: zlib on a multi-GB float32 matrix costs minutes per
+        flush and barely shrinks it.
+        """
+        vec_tmp = vec_path.with_name(vec_path.stem + ".tmp.npz")
+        meta_tmp = meta_path.with_name(meta_path.stem + ".tmp.json")
+        np.savez(vec_tmp, vectors=matrix)
+        meta_tmp.write_text(
+            json.dumps({"model": self.requested_model, "keys": key_rows}), encoding="utf-8"
+        )
+        vec_tmp.replace(vec_path)
+        meta_tmp.replace(meta_path)

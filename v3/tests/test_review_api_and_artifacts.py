@@ -138,6 +138,20 @@ class TestReviewServer:
         split = client.post("/api/clusters/c1/split").json()
         # a1-b1 and a1-b2 are cross-shop; b1-b2 same shop is skipped
         assert split["reject_labels_created"] == 2
+        assert split["truncated"] is False and split["dissolves"] is True
+
+    def test_a_capped_split_admits_it_will_not_dissolve(self, client, monkeypatch):
+        """Rejecting a subset of a clique leaves it merged, so saying otherwise is a lie.
+
+        The cap bites on the largest clusters -- the ones most worth splitting. 12 of the
+        18,261 clusters in the last real run exceed it, the biggest at 1,123 edges.
+        """
+        monkeypatch.setattr("matcher.review.server.MAX_SPLIT_EDGES", 1)
+        split = client.post("/api/clusters/c1/split").json()
+        assert split["reject_labels_created"] == 1
+        assert split["cross_shop_pairs"] == 2
+        assert split["truncated"] is True and split["dissolves"] is False
+        assert "NOT fully dissolve" in split["note"]
 
     def test_stats_endpoint(self, client):
         stats = client.get("/api/stats").json()
@@ -209,6 +223,16 @@ class TestArtifacts:
         assert artifacts.write_clusters(tmp_path / "clusters.parquet", clusters) == 2
 
 
+class _NullProgress:
+    """Minimal stand-in for rich's Progress: the stage only adds and updates tasks."""
+
+    def add_task(self, *args, **kwargs):
+        return 0
+
+    def update(self, *args, **kwargs):
+        pass
+
+
 class TestCandidateCacheInvalidation:
     def test_retrieval_key_changes_with_config(self):
         from matcher.util import sha256_text
@@ -221,3 +245,54 @@ class TestCandidateCacheInvalidation:
         assert key("fp2", "BAAI/bge-m3", 15) != base  # data changed
         assert key("fp1", "other-model", 15) != base  # model changed
         assert key("fp1", "BAAI/bge-m3", 30) != base  # knn config changed
+
+    def _run_stage(self, tmp_path, embed_stats):
+        import numpy as np
+        from conftest import make_product
+        from matcher.config import Config
+        from matcher.pipeline import _stage_candidates
+        from matcher.state.db import StateDB
+
+        cfg = Config()
+        cfg.data.cache_dir = str(tmp_path / "cache")
+        (tmp_path / "cache").mkdir(parents=True, exist_ok=True)
+        products = [
+            make_product(pid="shop_a:1", shop="shop_a", sku="S1"),
+            make_product(pid="shop_b:1", shop="shop_b", sku="S1"),
+        ]
+        db = StateDB(tmp_path / f"state-{embed_stats.get('model')}.sqlite")
+        try:
+            _stage_candidates(
+                cfg,
+                products,
+                [p["id"] for p in products],
+                [p["shop"] for p in products],
+                np.zeros((2, 4), dtype=np.float32),
+                _NullProgress(),
+                "fp-fixed",
+                db,
+                fresh=False,
+                embed_stats=embed_stats,
+            )
+            return db._query("SELECT key FROM checkpoints WHERE stage='candidates'")
+        finally:
+            db.close()
+
+    def test_a_healthy_run_still_checkpoints_under_the_configured_model(self, tmp_path):
+        """The key must be unchanged when the encoder used the model that was asked for,
+        otherwise this fix would silently discard the cached 8M-pair candidate set."""
+        from matcher.config import Config
+        from matcher.util import sha256_text
+
+        cfg = Config()
+        rows = self._run_stage(tmp_path, {"model": cfg.embedding.model})
+        expected = sha256_text(
+            f"fp-fixed|{cfg.embedding.model}|{cfg.embedding.knn_top_k}|"
+            f"{cfg.embedding.knn_min_similarity}|{cfg.bm25.top_k}|v3"
+        )
+        assert [r["key"] for r in rows] == [expected]
+
+    def test_a_dead_embedding_arm_is_never_checkpointed(self, tmp_path):
+        """kNN supplies most of the cross-shop recall. Caching a pair set built without it
+        under a key that looks healthy let one transient GPU failure cap recall forever."""
+        assert self._run_stage(tmp_path, {"model": "none"}) == []

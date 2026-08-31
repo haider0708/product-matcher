@@ -10,7 +10,7 @@ from matcher.score.classifier import (
     pair_features,
     route_by_classifier,
 )
-from matcher.score.reranker import _sigmoid, route_by_reranker
+from matcher.score.reranker import Reranker, _sigmoid, route_by_reranker
 from tests.conftest import make_product
 
 
@@ -28,6 +28,44 @@ def make_pair(pair_id="a||b", conflicts=None, **overrides):
     }
     pair.update(overrides)
     return pair
+
+
+class TestRerankerModelIdentity:
+    """`model` (identity, in the cache key) and `model_path` (where to load) are separate.
+
+    They were one field, which put an absolute Windows path in the committed config: a
+    fresh clone could not load the reranker at all, and changing the field to a portable
+    hub id would have orphaned every already-computed score.
+    """
+
+    LEFT = {"content_hash": "aaa"}
+    RIGHT = {"content_hash": "bbb"}
+
+    def test_cache_key_ignores_where_the_weights_live(self):
+        hub = Reranker("BAAI/bge-reranker-v2-m3")
+        local = Reranker("BAAI/bge-reranker-v2-m3", model_path="/opt/models/bge")
+        assert hub._cache_key(self.LEFT, self.RIGHT) == local._cache_key(self.LEFT, self.RIGHT)
+
+    def test_scores_written_under_the_old_path_key_are_still_found(self):
+        # What the pre-split code produced: the path WAS the identity.
+        old = Reranker("/opt/models/bge")
+        new = Reranker("BAAI/bge-reranker-v2-m3", model_path="/opt/models/bge")
+        assert new._legacy_cache_key(self.LEFT, self.RIGHT) == old._cache_key(self.LEFT, self.RIGHT)
+        assert new._cache_key(self.LEFT, self.RIGHT) != old._cache_key(self.LEFT, self.RIGHT)
+
+    def test_no_legacy_key_without_a_local_path(self):
+        assert Reranker("BAAI/bge-reranker-v2-m3")._legacy_cache_key(self.LEFT, self.RIGHT) is None
+
+    def test_cache_key_is_order_independent(self):
+        reranker = Reranker("BAAI/bge-reranker-v2-m3")
+        assert reranker._cache_key(self.LEFT, self.RIGHT) == reranker._cache_key(self.RIGHT, self.LEFT)
+
+    def test_missing_local_path_falls_back_to_the_hub(self, tmp_path):
+        # The fresh-clone case: a config or .env naming a directory that is not there.
+        missing = Reranker("BAAI/bge-reranker-v2-m3", model_path=str(tmp_path / "nope"))
+        assert missing._weights_source() == "BAAI/bge-reranker-v2-m3"
+        present = Reranker("BAAI/bge-reranker-v2-m3", model_path=str(tmp_path))
+        assert present._weights_source() == str(tmp_path)
 
 
 class TestRerankerRouting:

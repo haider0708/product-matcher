@@ -5,14 +5,22 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from ..util import sha256_text
-from .client import OpenCodeClient, RateLimited, TransportError
+from .client import RateLimited, TransportError, make_client
 from .prompts import SYSTEM_PROMPT, batch_user_prompt
 from .schemas import PROMPT_VERSION, parse_batch_response
-from .tiers import BudgetExceeded, ModelRouter, NoModelAvailable
+from .tiers import MAX_COOLDOWN, BudgetExceeded, ModelRouter, NoModelAvailable
 
-MAX_MODEL_ATTEMPTS_PER_BATCH = 5
-MAX_BATCH_WAIT_SECONDS = 60  # cap total wait per batch when all models are cooling
-GLOBAL_CIRCUIT_BREAKER_THRESHOLD = 30  # consecutive no-model-available -> stop queue
+# Sized for a single-model run: one rate-limited model must be waited out, not
+# abandoned. The router polls every ~30s, so a batch can sit through the full
+# 30-minute maximum cooldown and resume the moment the model frees up.
+MAX_MODEL_ATTEMPTS_PER_BATCH = 60
+# A billed reply that yields no usable verdict is a format problem, not a busy
+# endpoint, and re-sending the identical batch will reproduce it. Without this bound
+# a systematic mismatch (a schema drift, a truncated body) costs the full 60 attempts
+# per batch instead of failing the batch over to human review after three.
+MAX_NO_PROGRESS_ATTEMPTS = 3
+MAX_BATCH_WAIT_SECONDS = MAX_COOLDOWN + 600  # cap total wait per batch when all models are cooling
+GLOBAL_CIRCUIT_BREAKER_THRESHOLD = 120  # consecutive no-model-available -> stop queue
 
 
 class Adjudicator:
@@ -20,15 +28,10 @@ class Adjudicator:
         self.config = ai_config
         self.db = state_db
         self.run_id = run_id
-        self.client = OpenCodeClient(
-            base_url=ai_config.base_url,
-            api_key=ai_config.api_key,
-            timeout=ai_config.request_timeout,
-            max_retries=ai_config.max_retries,
-            backoff_base=ai_config.backoff_base_seconds,
-        )
+        self.client = make_client(ai_config)
         # Discovery per endpoint so the router never wastes a request on a model
-        # that isn't available on the target endpoint.
+        # that isn't available on the target endpoint. The anthropic provider has
+        # no model-list endpoint and returns [], which leaves the config list intact.
         zen_models = set(self.client.list_models())
         go_models = set(self.client.list_models(base_url=ai_config.go_base_url))
         self.discovered_models = sorted(zen_models | go_models)
@@ -48,6 +51,12 @@ class Adjudicator:
             "input_tokens": 0,
             "output_tokens": 0,
             "budget_exhausted": False,
+            "halted_reason": None,
+            # Billed requests that produced nothing parseable, and replies the model
+            # cut short at max_tokens. Both were previously invisible: a truncated
+            # body reads as a normal response and simply fails to parse.
+            "unparsed_batches": 0,
+            "truncated_responses": 0,
         }
 
     def close(self):
@@ -135,6 +144,7 @@ class Adjudicator:
         remaining = list(batch)
         total_waited = 0.0
         no_model_streak = 0
+        no_progress_streak = 0
 
         for _attempt in range(MAX_MODEL_ATTEMPTS_PER_BATCH):
             if stop_flag.is_set() or not remaining:
@@ -146,9 +156,15 @@ class Adjudicator:
                 total_waited += wait
                 no_model_streak += 1
                 if no_model_streak >= GLOBAL_CIRCUIT_BREAKER_THRESHOLD:
+                    # Every model has been unreachable for this whole stretch, so the
+                    # endpoint is down rather than merely busy. That is not a budget
+                    # stop; labelling it as one hides the real cause in the report.
                     stop_flag.set()
                     with self._stats_lock:
-                        self.stats["budget_exhausted"] = True
+                        self.stats["halted_reason"] = (
+                            f"no model available for {total_waited / 60:.0f} min "
+                            "(endpoint unreachable)"
+                        )
                     break
                 if total_waited >= MAX_BATCH_WAIT_SECONDS:
                     break
@@ -178,10 +194,13 @@ class Adjudicator:
             self.router.report_success(
                 model, usage["input_tokens"], usage["output_tokens"], run_id=self.run_id
             )
+            truncated = usage.get("stop_reason") == "max_tokens"
             with self._stats_lock:
                 self.stats["requests"] += 1
                 self.stats["input_tokens"] += usage["input_tokens"]
                 self.stats["output_tokens"] += usage["output_tokens"]
+                if truncated:
+                    self.stats["truncated_responses"] += 1
 
             parsed = parse_batch_response(text, expected)
             newly_judged = 0
@@ -193,6 +212,15 @@ class Adjudicator:
                     newly_judged += 1
             with self._stats_lock:
                 self.stats["judged"] = self.stats.get("judged", 0) + newly_judged
+
+            if newly_judged:
+                no_progress_streak = 0
+            else:
+                no_progress_streak += 1
+                if no_progress_streak >= MAX_NO_PROGRESS_ATTEMPTS:
+                    with self._stats_lock:
+                        self.stats["unparsed_batches"] += 1
+                    break
 
             remaining = [pair for pair in remaining if pair["pair_id"] not in judged]
             if remaining:

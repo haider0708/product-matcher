@@ -3,7 +3,7 @@
 import json
 import re
 
-PROMPT_VERSION = "v3-pair-batch-1"
+PROMPT_VERSION = "v3-pair-batch-2-terse"
 
 RELATIONSHIPS = {
     "exact_match",
@@ -16,36 +16,56 @@ RELATIONSHIPS = {
 RECOMMENDED_ACTIONS = {"accept", "family", "related", "reject", "review"}
 
 
+def _coerce_confidence(raw):
+    """Return a confidence in [0,1], or None if it cannot be read as one.
+
+    A model that answers 95 rather than 0.95 means the same thing, and rejecting it
+    would re-send the whole batch at full price. Percent-style values are the one
+    ambiguity worth absorbing; anything else is a genuine format error.
+    """
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return None
+    value = float(raw)
+    if 0.0 <= value <= 1.0:
+        return value
+    if 1.0 < value <= 100.0:
+        return value / 100.0
+    return None
+
+
 def validate_judgement(value):
-    """Validate one pair judgement dict. Returns (ok, normalized_or_errors)."""
+    """Validate one pair judgement dict. Returns (ok, normalized_or_errors).
+
+    Only relationship and confidence are required: those are the two fields the
+    pipeline routes on. reason and conflicts are accepted when present (older cached
+    verdicts carry them) but are no longer requested, because nothing reads them.
+    """
     if not isinstance(value, dict):
         return False, ["judgement must be an object"]
     errors = []
 
-    relationship = value.get("relationship")
+    relationship = value.get("rel", value.get("relationship"))
     if relationship not in RELATIONSHIPS:
         errors.append(f"invalid relationship: {relationship!r}")
 
-    confidence = value.get("confidence")
-    if not isinstance(confidence, (int, float)) or not 0 <= confidence <= 1:
+    confidence = _coerce_confidence(value.get("conf", value.get("confidence")))
+    if confidence is None:
         errors.append("confidence must be a number in [0,1]")
-
-    reason = value.get("reason")
-    if not isinstance(reason, str):
-        errors.append("reason must be a string")
-
-    conflicts = value.get("conflicts", [])
-    if not isinstance(conflicts, list) or not all(isinstance(c, str) for c in conflicts):
-        errors.append("conflicts must be a list of strings")
 
     if errors:
         return False, errors
 
-    assert isinstance(confidence, (int, float)) and isinstance(reason, str)
+    reason = value.get("reason")
+    reason = reason.strip()[:600] if isinstance(reason, str) else ""
+    conflicts = value.get("conflicts")
+    if not isinstance(conflicts, list) or not all(isinstance(c, str) for c in conflicts):
+        conflicts = []
+
+    assert confidence is not None
     return True, {
         "relationship": relationship,
         "confidence": float(confidence),
-        "reason": reason.strip()[:600],
+        "reason": reason,
         "conflicts": sorted(set(conflicts)),
     }
 
@@ -110,15 +130,38 @@ def parse_batch_response(text, expected_pair_ids):
     else:
         return {}
 
-    expected = set(expected_pair_ids)
+    ordered = list(expected_pair_ids)
+    expected = set(ordered)
     judgements = {}
     for item in items:
         if not isinstance(item, dict):
             continue
-        pid = item.get("pair_id")
-        if pid not in expected:
+        pid = _resolve_pair_id(item, ordered, expected)
+        if pid is None:
             continue
         ok, normalized = validate_judgement(item)
         if ok:
             judgements[pid] = normalized
     return judgements
+
+
+def _resolve_pair_id(item, ordered, expected):
+    """Map one verdict back to its pair_id.
+
+    The prompt addresses pairs by 1-based position, so an integer index is the normal
+    case; a full pair_id is still honoured so a verdict cached under the previous
+    prompt version still parses. An index outside the batch is dropped rather than
+    clamped -- guessing which pair the model meant would mislabel a product.
+    """
+    raw = item.get("id", item.get("pair_id"))
+    if isinstance(raw, str):
+        if raw in expected:
+            return raw
+        raw = raw.strip()
+    try:
+        index = int(raw)
+    except (TypeError, ValueError):
+        return None
+    if 1 <= index <= len(ordered):
+        return ordered[index - 1]
+    return None

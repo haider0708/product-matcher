@@ -41,8 +41,12 @@ def run_doctor(config_path=None, console=None):
         if torch.cuda.is_available():
             console.print(f"{OK} CUDA: {torch.cuda.get_device_name(0)}")
         else:
-            failures += 1
-            console.print(f"{FAIL} CUDA not available — this build requires the GPU (embeddings + reranker)")
+            # CPU works, it is just far slower: the reranker is a cross-encoder
+            # and does one forward pass per candidate pair.
+            console.print(
+                f"{WARN} CUDA not available — embeddings and reranker will run on CPU "
+                f"({torch.get_num_threads()} threads), which is much slower"
+            )
     except ImportError:
         failures += 1
         console.print(f"{FAIL} torch not installed")
@@ -54,9 +58,9 @@ def run_doctor(config_path=None, console=None):
         return
 
     console.print(f"{OK} {cfg.ai.api_key_env} present")
-    from .ai.client import OpenCodeClient
+    from .ai.client import make_client
 
-    client = OpenCodeClient(cfg.ai.base_url, cfg.ai.api_key, timeout=30)
+    client = make_client(cfg.ai, timeout=30)
     try:
         zen_models = set(client.list_models(cfg.ai.base_url))
         go_models = set(client.list_models(cfg.ai.go_base_url))

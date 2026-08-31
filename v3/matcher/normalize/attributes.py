@@ -26,6 +26,29 @@ COLORS = {
 
 BUNDLE_MARKERS = {"avec", "offert", "offerte", "pack", "bundle", "cadeau", "gratuit"}
 
+# Aftermarket ("adaptable") vs OEM ("original") is a real product distinction that title
+# similarity cannot see: a 65W Lenovo charger sells at 179 TND as an original and 49 TND
+# as an adaptable, and the two titles differ by one word. Tracked as a tri-state so the
+# conflict only fires when one side is explicitly aftermarket and the other explicitly
+# original -- neither marker present means unknown, not "original".
+AFTERMARKET_MARKERS = {"adaptable", "adaptables", "compatible", "compatibles", "generique", "generiques", "equivalent"}
+ORIGINAL_MARKERS = {"original", "originale", "originaux", "authentique", "oem", "genuine", "origine"}
+
+
+def sourcing_of(tokens):
+    """"aftermarket" | "original" | None for a normalized token sequence.
+
+    Exposed separately so pair scoring can recover it from a title when reading a catalog
+    cached before this attribute existed -- the catalog fingerprint keys on input file
+    mtimes, not on extractor code, so old parquet files have no `sourcing` column.
+    """
+    is_aftermarket = any(t in AFTERMARKET_MARKERS for t in tokens)
+    is_original = any(t in ORIGINAL_MARKERS for t in tokens)
+    # A title claiming both ("chargeur original adaptable") is ambiguous, so record neither.
+    if is_aftermarket == is_original:
+        return None
+    return "aftermarket" if is_aftermarket else "original"
+
 TIER_TOKENS = {"air", "lite", "max", "mini", "plus", "pro", "se", "ultra"}
 
 MODEL_CONTEXT_WORDS = {
@@ -110,8 +133,14 @@ UNIT_TOKEN_RE = re.compile(r"^\d+(?:go|to|gb|tb|hz|w|in|mah|mm|cm|kg|ml|l)$")
 RAM_VALUES = {2, 3, 4, 6, 8, 12, 16, 24, 32, 36, 48, 64, 96, 128}
 
 CPU_PATTERNS = [
-    r"\b(core)?\s*(i[3579])[\s-]*(\d{4,5}[a-z]{0,2})\b",
-    r"\b(core)?\s*(ultra)\s*([3579])\s*(\d{3,5}[a-z]{0,2})\b",
+    # "core" is matched but NOT captured. _first_group concatenates the capture groups, so
+    # a capturing (core)? made the extracted identity depend on whether the shop wrote the
+    # word: "Core i5-1235U" -> corei51235u, "i5-1235U" -> i51235u. cpu_conflict is a HARD
+    # conflict, so the same chip written two ways rejected itself at confidence 0.05
+    # before any paid tier saw the pair -- 5,354 such pairs at cosine >= 0.90 on the last
+    # run. Same for the Ultra line: "Core Ultra 5 125U" vs "Ultra 5 125U".
+    r"\b(?:core)?\s*(i[3579])[\s-]*(\d{4,5}[a-z]{0,2})\b",
+    r"\b(?:core)?\s*(ultra)\s*([3579])\s*(\d{3,5}[a-z]{0,2})\b",
     r"\b(ryzen)\s*([3579])\s*(\d{3,5}[a-z]{0,3})\b",
     r"\b(celeron)\s*([a-z]?\d{3,5})\b",
     r"\b(pentium)\s*([a-z]?\d{3,5})\b",
@@ -150,6 +179,7 @@ def extract_attributes(title, specifications=None):
     screen_in = _first_float(r"(\d{1,2}(?:\.\d)?)in\b", text)
     color = next((t for t in tokens if t in COLORS), None)
     bundle = any(t in BUNDLE_MARKERS for t in tokens)
+    sourcing = sourcing_of(tokens)
     tiers = sorted(t for t in tokens if t in TIER_TOKENS)
     size_marker = _size_marker(tokens)
     pack_size = _pack_size(text)
@@ -172,6 +202,7 @@ def extract_attributes(title, specifications=None):
         "color": color,
         "size_marker": size_marker,
         "bundle": bundle,
+        "sourcing": sourcing,
         "tiers": tiers,
         "pack_size": pack_size,
         "capacity_l": capacity_l,

@@ -112,3 +112,24 @@ def _retry_after_seconds(response):
         return float(raw)
     except ValueError:
         return None
+
+
+def make_client(ai_config, base_url=None, timeout=None):
+    """Build the client for the configured provider ('anthropic' or 'opencode')."""
+    kwargs = {
+        "base_url": base_url or ai_config.base_url,
+        "api_key": ai_config.api_key,
+        "timeout": timeout or ai_config.request_timeout,
+        "max_retries": ai_config.max_retries,
+        "backoff_base": ai_config.backoff_base_seconds,
+    }
+    if ai_config.provider == "anthropic":
+        from .anthropic_client import AnthropicClient
+
+        return AnthropicClient(
+            api_version=ai_config.anthropic_version,
+            max_output_tokens=ai_config.max_output_tokens,
+            thinking=ai_config.thinking,
+            **kwargs,
+        )
+    return OpenCodeClient(**kwargs)

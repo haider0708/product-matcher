@@ -1,12 +1,19 @@
+# Paths mirror config/default.yaml. They drifted once already -- this file still mounted the
+# pre-2026-08 legacy input directory and forwarded only the OpenCode key, so a container run
+# would have matched the wrong catalogue with no API credentials at all.
 services:
   matcher:
     build: .
     environment:
-      - OPENCODE_API_KEY=${OPENCODE_API_KEY}
+      # The provider default is "anthropic" (Azure AI Foundry); ai.api_key_env names this.
+      - ANTHROPIC_FOUNDRY_API_KEY=${ANTHROPIC_FOUNDRY_API_KEY}
+      # Only used if you switch ai.provider back to "opencode".
+      - OPENCODE_API_KEY=${OPENCODE_API_KEY:-}
       - MATCHER_INPUT_ROOT=/data
     volumes:
-      - "../legacy v2/ALL DATA/merged_data_new/retail:/data:ro"
-      - ./output:/app/output
+      - "./retail fresh data:/data:ro"
+      # output_root has no env override, so this must match data.output_root.
+      - "./retail matches:/app/retail matches"
       - ./state:/app/state
       - ./.cache:/app/.cache
     command: ["run"]
@@ -16,8 +23,8 @@ services:
     environment:
       - MATCHER_INPUT_ROOT=/data
     volumes:
-      - "../legacy v2/ALL DATA/merged_data_new/retail:/data:ro"
-      - ./output:/app/output
+      - "./retail fresh data:/data:ro"
+      - "./retail matches:/app/retail matches"
       - ./state:/app/state
     ports:
       - "8090:8090"

@@ -28,7 +28,7 @@ from . import artifacts
 from .candidates.retrievers import blocking_pairs
 from .candidates.union import CandidateSet
 from .cluster.audit import recall_sweep, sanity_check_clusters
-from .cluster.graph import build_clusters
+from .cluster.graph import build_clusters, cannot_link_from_trail
 from .config import load_config
 from .embed.ann import knn_pairs
 from .embed.bm25 import bm25_pairs
@@ -202,13 +202,23 @@ def run_pipeline(
                 import numpy as np
 
                 matrix = np.zeros((len(products), 1), dtype=np.float32)
+                embed_stats = {"encoded": 0, "reused": 0, "model": "none", "device": "none"}
                 console.print("  [yellow]embeddings unavailable — kNN candidates will be skipped[/yellow]")
 
             # ---------- Stage 3: hybrid candidates ----------
             tracker.start(2)
             try:
                 candidates = _stage_candidates(
-                    cfg, products, product_ids, shop_list, matrix, progress, catalog_fp, db, fresh
+                    cfg,
+                    products,
+                    product_ids,
+                    shop_list,
+                    matrix,
+                    progress,
+                    catalog_fp,
+                    db,
+                    fresh,
+                    embed_stats,
                 )
                 cand_summary = candidates.summary()
                 logger.log("candidates", **cand_summary)
@@ -260,6 +270,7 @@ def run_pipeline(
                     "ai_queue": [],
                     "scored_pairs": set(),
                     "rejected_count": 0,
+                    "hard_rejects": [],
                     "labels_applied": 0,
                     "bootstrap_samples": [],
                 }
@@ -268,6 +279,7 @@ def run_pipeline(
             accepted_edges = list(routing["accepted"])
             family_edges = list(routing["family"])
             related_edges = list(routing["related"])
+            hard_rejects = list(routing.get("hard_rejects") or [])
             review_pairs: dict[str, dict] = {}
             judged_pairs = routing["scored_pairs"] | {
                 (min(e["left_id"], e["right_id"]), max(e["left_id"], e["right_id"]))
@@ -289,23 +301,30 @@ def run_pipeline(
                             f"router uses {len(adjudicator.router.models)} of them"
                         )
                     else:
-                        console.print("  [yellow]model discovery failed; using configured tier list[/yellow]")
+                        # Not a failure for every provider: the Anthropic/Foundry
+                        # endpoint has no model list at all, so [] is its normal answer.
+                        console.print(
+                            f"  no model list from the {cfg.ai.provider} endpoint; "
+                            f"router uses the {len(adjudicator.router.models)} configured lanes"
+                        )
                 elif use_ai:
                     console.print(
-                        "  [yellow]no OPENCODE_API_KEY — LLM tier skipped; leftovers go to review[/yellow]"
+                        f"  [yellow]no {cfg.ai.api_key_env} — LLM tier skipped; "
+                        f"leftovers go to review[/yellow]"
                     )
 
-                reranker = Reranker(cfg.reranker.model, batch_size=cfg.reranker.batch_size, state_db=db)
-                classifier = _prepare_classifier(
-                    cfg,
-                    db,
-                    routing["bootstrap_samples"],
-                    products_by_id,
-                    reranker,
-                    progress,
-                    console,
-                    logger,
+                reranker = Reranker(
+                    cfg.reranker.model,
+                    batch_size=cfg.reranker.batch_size,
+                    state_db=db,
+                    model_path=cfg.reranker.resolved_model_path,
                 )
+                # Recorded unconditionally: the gold set and the `rules_accept` audit
+                # stratum both read these rows, whether or not the classifier is enabled.
+                _record_bootstrap_pairs(
+                    cfg, db, routing["bootstrap_samples"], products_by_id, reranker, progress
+                )
+                classifier = _prepare_classifier(cfg, db, console, logger)
                 cascade = AdjudicationCascade(
                     cfg,
                     db,
@@ -338,7 +357,18 @@ def run_pipeline(
             tracker.start(5)
             try:
                 sweep_stats = {"sweeps": 0, "pairs_added": 0}
-                clusters, matched_ids = _cluster(products_by_id, accepted_edges)
+                # Accepting A-B and B-C merges A with C even when A-C was explicitly
+                # rejected. Feed the rejections in so those merges are refused instead.
+                cannot_link = _cannot_link_set(
+                    cascade if "cascade" in dir() else None,
+                    labels,
+                    hard_rejects,
+                    accepted_edges,
+                )
+                clusters, matched_ids = _cluster(
+                    products_by_id, accepted_edges, cannot_link=cannot_link
+                )
+                refused_merges = build_clusters.last_refused
                 audit_threshold = cfg.audit.neighbor_similarity_threshold
                 max_sweeps = cfg.audit.max_sweeps
                 for sweep_number in range(1, max_sweeps + 1):
@@ -366,6 +396,7 @@ def run_pipeline(
                     }
                     sweep_routing = route_pairs(sweep_candidates, products_by_id, labels, cfg.scoring)
                     accepted_edges.extend(sweep_routing["accepted"])
+                    hard_rejects.extend(sweep_routing.get("hard_rejects") or [])
                     family_edges.extend(sweep_routing["family"])
                     related_edges.extend(sweep_routing["related"])
                     judged_pairs |= set(sweep_candidates.keys())
@@ -376,14 +407,42 @@ def run_pipeline(
                             ai_stats = adjudicator.snapshot()
                     except Exception as sweep_exc:
                         logger.log("sweep_cascade_error", sweep=sweep_number, error=str(sweep_exc))
-                    clusters, matched_ids = _cluster(products_by_id, accepted_edges)
+                    # Recomputed: the sweep just judged more pairs, so it produced new
+                    # rejections that the next clustering pass has to honour too.
+                    cannot_link = _cannot_link_set(
+                        cascade if "cascade" in dir() else None,
+                        labels,
+                        hard_rejects,
+                        accepted_edges,
+                    )
+                    clusters, matched_ids = _cluster(
+                        products_by_id, accepted_edges, cannot_link=cannot_link
+                    )
+                    refused_merges = build_clusters.last_refused
 
-                suspicious = sanity_check_clusters(clusters, products_by_id)
+                suspicious = sanity_check_clusters(clusters, products_by_id, cannot_link)
+                # Family clusters deliberately get no constraints: "different product" is
+                # exactly what a family groups together, so the same-product rejections
+                # would dissolve every family they touch.
                 family_clusters, _ = _cluster(products_by_id, family_edges, id_prefix="f")
+                cluster_stats = {
+                    "cannot_link_pairs": len(cannot_link),
+                    "refused_merges": refused_merges,
+                }
                 tracker.done(5, f"{len(clusters):,} clusters, {sweep_stats['sweeps']} sweeps")
                 console.print(
                     f"  [green]OK[/green] {len(clusters):,} clusters covering {len(matched_ids):,} products; "
                     f"{len(suspicious)} flagged suspicious; sweeps added {sweep_stats['pairs_added']:,} pairs"
+                )
+                if refused_merges:
+                    console.print(
+                        f"  [yellow]{refused_merges:,}[/yellow] merges refused: they would have put an "
+                        f"explicitly rejected pair in one cluster ({len(cannot_link):,} cannot-link pairs)"
+                    )
+                logger.log(
+                    "cluster_constraints",
+                    cannot_link_pairs=len(cannot_link),
+                    refused_merges=refused_merges,
                 )
             except Exception as exc:
                 tracker.error(5, str(exc))
@@ -392,15 +451,34 @@ def run_pipeline(
                 family_clusters = []
                 clusters = []
                 matched_ids = set()
+                cluster_stats = {"cannot_link_pairs": 0, "refused_merges": 0}
 
             # ---------- Stage 7: review queue + unmatched + export ----------
             tracker.start(6)
             audit_threshold = cfg.audit.neighbor_similarity_threshold
             try:
-                review_queue = _build_review_queue(
+                review_queue, review_dropped = _build_review_queue(
                     review_pairs, products_by_id, max_items=cfg.scoring.max_review_queue
                 )
-                db.replace_review_queue(run_id, review_queue)
+                logger.log(
+                    "review_queue",
+                    eligible=len(review_pairs),
+                    exported=len(review_queue),
+                    dropped=review_dropped,
+                    cap=cfg.scoring.max_review_queue,
+                )
+                if review_dropped:
+                    console.print(
+                        f"  [yellow]![/yellow] review queue capped at {cfg.scoring.max_review_queue:,}: "
+                        f"{review_dropped:,} of {len(review_pairs):,} eligible pairs not exported"
+                    )
+                _, displaced = db.replace_review_queue(run_id, review_queue)
+                if displaced:
+                    logger.log("review_queue_displaced", displaced=displaced)
+                    console.print(
+                        f"  [yellow]![/yellow] replaced {displaced:,} review rows from a previous run "
+                        "(human labels are kept separately and survive)"
+                    )
                 neighbor_evidence = _neighbor_evidence(
                     products,
                     product_ids,
@@ -413,6 +491,10 @@ def run_pipeline(
                         pid for p in review_queue for pid in (p["left"]["id"], p["right"]["id"])
                     },
                     threshold=audit_threshold,
+                    accepted_pairs={
+                        tuple(sorted([edge["left_id"], edge["right_id"]]))
+                        for edge in accepted_edges
+                    },
                 )
                 unmatched = build_unmatched(products, matched_ids, neighbor_evidence)
 
@@ -453,6 +535,11 @@ def run_pipeline(
                     "embedding_device": embed_stats["device"],
                     "recall_sweeps": sweep_stats["sweeps"],
                     "sweep_pairs_added": sweep_stats["pairs_added"],
+                    # Merges refused because they would have united an explicitly rejected
+                    # pair. A large number here is the constraint working, not a failure --
+                    # before it existed those merges all went through silently.
+                    "cannot_link_pairs": cluster_stats["cannot_link_pairs"],
+                    "refused_merges": cluster_stats["refused_merges"],
                     "reranker_model": cfg.reranker.model,
                     "reranker_accepted": cascade.stats["reranker_accepted"] if "cascade" in dir() else 0,
                     "reranker_rejected": cascade.stats["reranker_rejected"] if "cascade" in dir() else 0,
@@ -470,8 +557,31 @@ def run_pipeline(
                     "ai_requests": ai_stats.get("requests", 0),
                     "ai_input_tokens": ai_stats.get("input_tokens", 0),
                     "ai_output_tokens": ai_stats.get("output_tokens", 0),
+                    # This run's spend. It used to be the lifetime ledger total, which made
+                    # every run look like it had spent everything its predecessors did
+                    # ($3,204.79 reported for a run that cost $704.01) and drove the budget
+                    # guard toward firing for no reason. See ModelRouter.__init__.
                     "spend_usd": round(ai_stats.get("router", {}).get("spent_usd", 0.0), 4),
+                    "lifetime_spend_usd": round(ai_stats.get("router", {}).get("lifetime_usd", 0.0), 4),
                     "budget_usd": budget,
+                    # The thresholds that decided this run's output. Without them an
+                    # artifact cannot be interpreted later: the config file moves on, and
+                    # nothing in the run directory recorded which gate produced these
+                    # clusters. Every number above is meaningless without these.
+                    "config_snapshot": {
+                        "reranker_accept_threshold": cfg.reranker.accept_threshold,
+                        "reranker_reject_threshold": cfg.reranker.reject_threshold,
+                        "classifier_enabled": cfg.classifier.enabled,
+                        "auto_match_threshold": cfg.scoring.auto_match_threshold,
+                        "auto_reject_threshold": cfg.scoring.auto_reject_threshold,
+                        "max_review_queue": cfg.scoring.max_review_queue,
+                        "exact_promotion_confidence": cfg.ai.exact_promotion_confidence,
+                        "family_confidence": cfg.ai.family_confidence,
+                        "knn_top_k": cfg.embedding.knn_top_k,
+                        "knn_min_similarity": cfg.embedding.knn_min_similarity,
+                        "audit_neighbor_top_k": cfg.audit.neighbor_top_k,
+                        "audit_neighbor_similarity_threshold": cfg.audit.neighbor_similarity_threshold,
+                    },
                     "budget_exhausted": ai_stats.get("budget_exhausted", False),
                     "stage_errors": tracker.errors,
                     "sku_reliability": reliability,
@@ -530,12 +640,19 @@ def _stage_ingest(cfg, shops, limit_per_shop, fresh, db, progress, logger):
     if not shop_paths:
         raise SystemExit(f"No shop files found under {cfg.input_root}")
 
+    # INGEST_VERSION stands in for the extraction/filtering CODE, which file sizes and
+    # mtimes cannot describe. Without it, fixing a bug in the cleaner is a silent no-op on
+    # any machine that has already ingested these files: the run reloads the cached
+    # catalog, the fix appears to do nothing, and the products it was meant to recover
+    # stay missing. Bump it whenever canonicalization or the non-product filter changes.
+    # v2: the non-product filter no longer substring-matches "404"/"forbidden"/"erreur",
+    # which had been deleting 1,397 real products before any other stage could see them.
     fingerprint = sha256_text(
         "|".join(
             f"{name}:{path.stat().st_size}:{int(path.stat().st_mtime)}"
             for name, path in sorted(shop_paths.items())
         )
-        + f"|limit={limit_per_shop}"
+        + f"|limit={limit_per_shop}|ingest=v2"
     )
     cache_file = cfg.cache_dir / f"catalog_{fingerprint[:16]}.parquet"
     checkpoint = db.get_checkpoint(fingerprint, "ingest")
@@ -634,13 +751,38 @@ def _stage_embeddings(cfg, products, progress):
 
 
 def _stage_candidates(
-    cfg, products, product_ids, shop_list, matrix, progress, catalog_fingerprint, db, fresh
+    cfg,
+    products,
+    product_ids,
+    shop_list,
+    matrix,
+    progress,
+    catalog_fingerprint,
+    db,
+    fresh,
+    embed_stats=None,
 ):
     # Candidate generation is the most expensive stage (~25 min at 166K products);
     # cache it keyed by catalog fingerprint + retrieval configuration.
+    # The trailing version tag stands in for the retrieval CODE, which the config values
+    # cannot describe. Bump it whenever retriever behaviour changes or a resumed run will
+    # silently load candidates built by the old algorithm and the change will look like it
+    # did nothing. v3: exact kNN instead of approximate HNSW, and search DEPTH_MULTIPLIER
+    # deep so same-shop near-duplicates stop crowding out cross-shop neighbors.
+    #
+    # Keyed on the model that ACTUALLY produced the vectors, not the one configured. The
+    # encoder silently falls back to a weaker multilingual model when the primary will not
+    # load, and the embeddings stage falls back again to an all-zero matrix when it raises
+    # outright. Both produce a legitimate-looking pair set with the kNN arm empty or
+    # meaningless -- and the old key, built from `cfg.embedding.model`, could not tell that
+    # apart from a healthy run. The checkpoint written afterwards was then reused by every
+    # later run, including ones where the model loaded perfectly, so a single transient GPU
+    # or download failure permanently capped recall with no visible symptom.
+    embed_stats = embed_stats or {}
+    embedding_model = embed_stats.get("model") or cfg.embedding.model
     retrieval_key = sha256_text(
-        f"{catalog_fingerprint}|{cfg.embedding.model}|{cfg.embedding.knn_top_k}|"
-        f"{cfg.embedding.knn_min_similarity}|{cfg.bm25.top_k}|v2"
+        f"{catalog_fingerprint}|{embedding_model}|{cfg.embedding.knn_top_k}|"
+        f"{cfg.embedding.knn_min_similarity}|{cfg.bm25.top_k}|v3"
     )
     cache_file = cfg.cache_dir / f"candidates_{retrieval_key[:16]}.parquet"
     checkpoint = db.get_checkpoint(retrieval_key, "candidates")
@@ -669,8 +811,15 @@ def _stage_candidates(
         matrix,
         top_k=cfg.embedding.knn_top_k,
         min_similarity=cfg.embedding.knn_min_similarity,
+        progress=lambda done, total: progress.update(task, completed=done / max(total, 1)),
     )
     candidates.add_embedding(knn)
+    # Recall of the whole pipeline is bounded here: nothing downstream can match a pair
+    # that was never retrieved. If many products hit the depth limit, top_k is too small
+    # for how much same-shop duplication the catalogs carry, and matches are being lost
+    # before any scoring happens.
+    candidates.stats["knn_search_depth"] = getattr(knn_pairs, "last_search_k", None)
+    candidates.stats["knn_depth_starved_products"] = getattr(knn_pairs, "last_starved", 0)
     progress.update(task, completed=1)
 
     task = progress.add_task("[bold]Candidates[/bold] BM25 lexical", total=len(products))
@@ -685,55 +834,81 @@ def _stage_candidates(
     candidates.add_bm25(lexical)
     progress.update(task, completed=len(products))
 
+    # A pair set built without a working embedding arm is not a cheaper version of the real
+    # one, it is a different and much worse one -- kNN contributes most of the cross-shop
+    # recall. Write the artifact (the run still needs it) but never the checkpoint, so the
+    # next run rebuilds instead of inheriting a silently crippled candidate set.
     artifacts.write_candidates(cache_file, candidates.pairs, dict(candidates.stats))
-    db.set_checkpoint(retrieval_key, "candidates", retrieval_key, str(cache_file))
+    if embedding_model == "none":
+        candidates.stats["embeddings_degraded"] = True
+    else:
+        db.set_checkpoint(retrieval_key, "candidates", retrieval_key, str(cache_file))
     return candidates
 
 
 BOOTSTRAP_RERANK_CAP = 0  # bootstrap features train without reranker; cascade scores the AI queue
 
 
-def _prepare_classifier(cfg, db, bootstrap_samples, products_by_id, reranker, progress, console, logger):
-    """Persist bootstrap training pairs (with reranker scores) and (re)train if warranted."""
+def _record_bootstrap_pairs(cfg, db, bootstrap_samples, products_by_id, reranker, progress):
+    """Persist barcode / trusted-SKU / hard-conflict pairs into `training_pairs`.
+
+    Deliberately OUTSIDE the classifier gate. These rows are not just classifier fuel --
+    they are the ONLY record that a rules fast path ever fired, because barcode and SKU
+    accepts short-circuit in `score_pair` before the cascade runs and so never reach
+    `pair_scores`. Two things read them:
+
+      * `evaluation.build_golden_set` treats barcode/sku/hard_conflict as gold labels;
+      * `groundtruth.build_sample` draws its whole `rules_accept` stratum from them.
+
+    While this lived under `if not cfg.classifier.enabled: return None` -- and the
+    classifier is disabled by default, since it cannot train from bootstrap labels alone --
+    a fresh run wrote none of them. The gold set then held nothing but human labels (zero
+    of those exist yet), so every layer scored against an empty tier, and the rules fast
+    paths, which produce the highest-trust edges in the graph, could not be audited at all.
+    The current DB only has these rows as a leftover from a run made while the classifier
+    was still switched on.
+    """
+    if not bootstrap_samples:
+        return
+    positives = [s for s in bootstrap_samples if s["label"] == 1][:8000]
+    negatives = [s for s in bootstrap_samples if s["label"] == 0][:8000]
+    subset = positives + negatives
+    pairs = [s["pair"] for s in subset]
+    # Score only a stratified sample through the GPU reranker; the rest keep
+    # reranker_score=None (LightGBM handles missing values).
+    rerank_targets = pairs[:BOOTSTRAP_RERANK_CAP]
+    scores = {}
+    if rerank_targets:
+        task = progress.add_task("[bold]Bootstrap[/bold] scoring sample", total=len(rerank_targets))
+        scores = reranker.score_pairs(
+            rerank_targets,
+            products_by_id,
+            progress=lambda done, total: progress.update(task, completed=done, total=total),
+        )
+        progress.update(task, completed=len(rerank_targets))
+    rows = []
+    for sample in subset:
+        pair = sample["pair"]
+        pair["reranker_score"] = scores.get(pair["pair_id"])
+        features = pair_features(pair, products_by_id[pair["left_id"]], products_by_id[pair["right_id"]])
+        rows.append(
+            (
+                pair["pair_id"],
+                pair["left_id"],
+                pair["right_id"],
+                features,
+                sample["label"],
+                sample["source"],
+            )
+        )
+    db.add_training_pairs(rows)
+
+
+def _prepare_classifier(cfg, db, console, logger):
+    """(Re)train the LightGBM middle tier if warranted. Bootstrap rows are recorded separately."""
     if not cfg.classifier.enabled:
         return None
     classifier = PairClassifier(Path(cfg.state_db_path).parent / "models", cfg.classifier)
-
-    if bootstrap_samples:
-        positives = [s for s in bootstrap_samples if s["label"] == 1][:8000]
-        negatives = [s for s in bootstrap_samples if s["label"] == 0][:8000]
-        subset = positives + negatives
-        pairs = [s["pair"] for s in subset]
-        # Score only a stratified sample through the GPU reranker; the rest keep
-        # reranker_score=None (LightGBM handles missing values).
-        rerank_targets = pairs[:BOOTSTRAP_RERANK_CAP]
-        scores = {}
-        if rerank_targets:
-            task = progress.add_task(
-                "[bold]Classifier[/bold] scoring bootstrap sample", total=len(rerank_targets)
-            )
-            scores = reranker.score_pairs(
-                rerank_targets,
-                products_by_id,
-                progress=lambda done, total: progress.update(task, completed=done, total=total),
-            )
-            progress.update(task, completed=len(rerank_targets))
-        rows = []
-        for sample in subset:
-            pair = sample["pair"]
-            pair["reranker_score"] = scores.get(pair["pair_id"])
-            features = pair_features(pair, products_by_id[pair["left_id"]], products_by_id[pair["right_id"]])
-            rows.append(
-                (
-                    pair["pair_id"],
-                    pair["left_id"],
-                    pair["right_id"],
-                    features,
-                    sample["label"],
-                    sample["source"],
-                )
-            )
-        db.add_training_pairs(rows)
 
     total = db.count_training_pairs()
     new_since_train = total - int(classifier.meta().get("trained_on", 0))
@@ -1032,6 +1207,11 @@ def _run_ai_stage(
     snapshot = adjudicator.snapshot()
     if snapshot.get("budget_exhausted"):
         console.print("  [red]Budget exhausted — remaining pairs routed to review.[/red]")
+    if snapshot.get("halted_reason"):
+        console.print(
+            f"  [red]LLM tier halted: {snapshot['halted_reason']} — "
+            "remaining pairs routed to review.[/red]"
+        )
 
 
 def _apply_judgement(pair, judgement, cfg, accepted_edges, family_edges, related_edges, review_pairs):
@@ -1083,15 +1263,68 @@ def _queue_all_for_review(ai_queue, review_pairs, reason):
         review_pairs[pair["pair_id"]] = {**pair, "review_reason": reason}
 
 
-def _cluster(products_by_id, accepted_edges, id_prefix="c"):
-    clusters = build_clusters(products_by_id, accepted_edges, id_prefix=id_prefix)
+def _cluster(products_by_id, accepted_edges, id_prefix="c", cannot_link=None):
+    clusters = build_clusters(
+        products_by_id, accepted_edges, id_prefix=id_prefix, cannot_link=cannot_link
+    )
     matched_ids = {
         member["id"] for cluster in clusters for members in cluster["members"].values() for member in members
     }
     return clusters, matched_ids
 
 
+def _cannot_link_set(cascade, labels, hard_rejects=(), edges=()):
+    """Pairs that must never end up in one cluster.
+
+    Three sources, all of which the pipeline already computed and then threw away at
+    clustering time: the scoring trail's rejection routes (including LLM verdicts already
+    paid for), hard rule conflicts from the router, and human `reject` labels. Human
+    labels are included even when this run never re-scored the pair, because a reviewer's
+    rejection outlives the run that prompted it.
+
+    Deliberately excluded: pairs rejected only for falling under the confidence floor.
+    That is an abstention, not a finding, and it covers most of the corpus.
+    """
+    trail = cascade.trail_rows() if cascade is not None else []
+    pairs = cannot_link_from_trail(trail)
+    # `same_family` and `related` sit alongside `reject` because all three are a reviewer
+    # saying "not the same product". Pressing F on a pair and then finding it merged
+    # anyway, transitively, is the same defect as pressing R and finding it merged.
+    pairs |= {
+        tuple(sorted([label["left_id"], label["right_id"]]))
+        for label in (labels or {}).values()
+        if label.get("decision") in ("reject", "same_family", "related")
+        and label.get("left_id")
+        and label.get("right_id")
+    }
+
+    # Rule hard conflicts are the cheapest tier and by far the most numerous (~2.2M on the
+    # 58-shop catalog, against ~134k from the cascade), so they get two guards the other
+    # sources do not need.
+    #
+    # First: a constraint is only meaningful between two products that clustering can
+    # actually see. Restricting to endpoints of accepted edges drops the overwhelming
+    # majority -- most rejected pairs involve a product nothing matched -- which keeps the
+    # constraint index proportional to the graph rather than to the candidate set.
+    clustered = {pid for edge in edges for pid in (edge["left_id"], edge["right_id"])}
+    # Second: a hard conflict is a heuristic, and the cascade is not. Where a reranker or
+    # an LLM looked at the same pair and accepted it, the expensive verdict wins -- letting
+    # a stray brand_conflict veto a paid-for match would trade one silent error for another.
+    accepted_by_cascade = {
+        tuple(sorted([row["left_id"], row["right_id"]]))
+        for row in trail
+        if str(row.get("final_route", "")).endswith(("_accept", "_accepted"))
+    }
+    for left, right in hard_rejects:
+        if left in clustered and right in clustered:
+            pair = (left, right) if left <= right else (right, left)
+            if pair not in accepted_by_cascade:
+                pairs.add(pair)
+    return pairs
+
+
 def _build_review_queue(review_pairs, products_by_id, max_items=50000):
+    """Build the human review queue. Returns (queue, dropped) -- see the cap below."""
     queue = []
     for pair_key, pair in review_pairs.items():
         left = products_by_id.get(pair["left_id"])
@@ -1100,7 +1333,13 @@ def _build_review_queue(review_pairs, products_by_id, max_items=50000):
             continue
         queue.append(review_pair_view(pair_key, pair, left, right))
     queue.sort(key=lambda p: -(p.get("rule_confidence") or 0))
-    return queue[:max_items]
+    # The cap is a UI limit, not a judgement about the pairs past it. Sorting by
+    # rule_confidence descending means the truncated tail is the LEAST rule-supported end
+    # of the queue, which is where the genuinely ambiguous pairs live -- so a silent cut
+    # here reads downstream as "50,000 pairs need review" when the real number is larger.
+    # The 2026-08-30 run dropped 41,992 of 91,992 this way without a word in any artifact.
+    dropped = max(0, len(queue) - max_items)
+    return queue[:max_items], dropped
 
 
 def _neighbor_evidence(
@@ -1113,8 +1352,16 @@ def _neighbor_evidence(
     review_ids,
     review_product_ids,
     threshold,
+    accepted_pairs=frozenset(),
 ):
-    """Best cross-shop neighbor for each unmatched product, with a human-readable reason."""
+    """Best cross-shop neighbor for each unmatched product, with a human-readable reason.
+
+    `accepted_pairs` exists because "unmatched" gained a second meaning when clustering
+    started refusing merges. A product can now be unmatched *despite* an accepted edge, if
+    joining its neighbour's component would have put a rejected pair inside one cluster.
+    Without this the reason chain reported those as `best_neighbor_judged_not_a_match`,
+    naming the very product the cascade had judged an exact match.
+    """
     from .embed.ann import topk_for_queries
 
     evidence: dict[tuple[str, str], dict] = {}
@@ -1139,7 +1386,12 @@ def _neighbor_evidence(
         if best is not None:
             neighbor_id, similarity = best
             pair_key = tuple(sorted([product["id"], neighbor_id]))
-            if product["id"] in review_product_ids:
+            # Checked before the review and threshold branches: an accepted-but-refused
+            # edge is the most specific thing known about this product, and saying so is
+            # the only way the refusal shows up per-product anywhere.
+            if pair_key in accepted_pairs:
+                reason = "match_refused_to_avoid_merging_a_rejected_pair"
+            elif product["id"] in review_product_ids:
                 reason = "awaiting_human_review"
             elif similarity < threshold:
                 reason = "no_cross_shop_neighbor_above_threshold"

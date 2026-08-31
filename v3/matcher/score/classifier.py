@@ -30,6 +30,25 @@ FEATURE_NAMES = [
 
 LABEL_SOURCES_POSITIVE = {"barcode", "sku", "human_exact", "llm_exact"}
 
+# Persisted in training_pairs and read back by evaluation.py to score the rules layer,
+# but withheld from the model itself. The bootstrap labels ARE the rules' confident
+# calls (barcode/SKU positives, hard-conflict negatives), so rule_confidence separates
+# them perfectly: LightGBM hit val AUC 1.0 on its first tree, early stopping fired at
+# best_iteration=1, and the saved model could only emit sigmoid(+-0.12) = 0.47/0.53.
+# That never clears the 0.97/0.03 gates, so the tier silently resolved nothing at all.
+# Withholding it also stops the classifier being a rule mimic: every pair it judges is
+# one the rules were already uncertain about, so it has to earn its answer from the
+# reranker score, the embedding similarity and the conflict flags instead.
+WITHHELD_FROM_MODEL = ("rule_confidence",)
+MODEL_FEATURE_NAMES = [n for n in FEATURE_NAMES if n not in WITHHELD_FROM_MODEL]
+_MODEL_COLUMNS = [FEATURE_NAMES.index(n) for n in MODEL_FEATURE_NAMES]
+
+# Fraction of training rows that must carry a reranker score before the tier is allowed
+# to train. See the check in train() for why. Half is deliberately lenient: it lets a
+# mixed table (old bootstrap rows plus new LLM-derived ones) train once the in-band rows
+# are the majority, rather than waiting for the bootstrap rows to age out entirely.
+MIN_RERANKER_COVERAGE = 0.5
+
 
 def pair_features(pair, left, right):
     """Feature vector (list of floats, NaN for missing) for one candidate pair."""
@@ -113,18 +132,50 @@ class PairClassifier:
         from sklearn.metrics import roc_auc_score
         from sklearn.model_selection import train_test_split
 
+        # Rows persisted under a different feature set have the wrong width; numpy
+        # would build a ragged object array and LightGBM would fail on the column
+        # count. Drop them instead -- bootstrap regenerates them on the next run.
+        width = len(FEATURE_NAMES)
+        usable = [(row, label) for row, label in zip(features, labels) if len(row) == width]
+        stale = len(labels) - len(usable)
+        if not usable:
+            return {"trained": False, "reason": f"no training rows match the {width}-feature schema"}
+
         # JSON round-trips NaN as null; restore missing markers.
         X = np.asarray(
-            [[np.nan if v is None else float(v) for v in row] for row in features],
+            [[np.nan if v is None else float(v) for v in row] for row, _ in usable],
             dtype=np.float64,
-        )
-        y = np.asarray(labels, dtype=np.int32)
+        )[:, _MODEL_COLUMNS]
+        y = np.asarray([label for _, label in usable], dtype=np.int32)
         positives = int(y.sum())
         if positives < 50 or (len(y) - positives) < 50:
             return {"trained": False, "reason": "insufficient class balance"}
 
+        # The classifier only ever sees pairs the reranker left in the middle band, so a
+        # training set without reranker scores is drawn from a different distribution than
+        # the one it will be asked about. The bootstrap rows are exactly that: they are
+        # labelled from rule decisions before the reranker runs, so reranker_score is NaN
+        # in every one of them and the booster cannot learn a split on its best feature.
+        # Measured on the 16,000 bootstrap rows of run_20260829_160432: reranker_score
+        # coverage 0.00, and n_hard_conflicts alone scores val AUC 1.0000 because every
+        # negative IS a hard-conflict reject. LightGBM stopped at best_iteration=1 and the
+        # model could only emit 0.47/0.53 against 0.97/0.03 gates -- inert, but a landmine
+        # if the gates ever move. Refuse instead: llm_exact/llm_reject rows carry real
+        # reranker scores, so this clears itself once LLM verdicts dominate the table.
+        rerank_column = MODEL_FEATURE_NAMES.index("reranker_score")
+        rerank_coverage = float(np.isfinite(X[:, rerank_column]).mean())
+        if rerank_coverage < MIN_RERANKER_COVERAGE:
+            return {
+                "trained": False,
+                "reason": (
+                    f"reranker_score present in only {rerank_coverage:.1%} of rows "
+                    f"(need {MIN_RERANKER_COVERAGE:.0%}); training set is rule bootstrap, "
+                    "not the middle band this tier judges"
+                ),
+            }
+
         X_train, X_val, y_train, y_val = train_test_split(X, y, test_size=0.15, random_state=42, stratify=y)
-        train_set = lgb.Dataset(X_train, label=y_train, feature_name=FEATURE_NAMES)
+        train_set = lgb.Dataset(X_train, label=y_train, feature_name=MODEL_FEATURE_NAMES)
         val_set = lgb.Dataset(X_val, label=y_val, reference=train_set)
         params = {
             "objective": "binary",
@@ -153,8 +204,9 @@ class PairClassifier:
             "trained_on": len(y),
             "positives": positives,
             "val_auc": round(auc, 4),
-            "features": FEATURE_NAMES,
+            "features": MODEL_FEATURE_NAMES,
             "best_iteration": booster.best_iteration,
+            "dropped_stale_rows": stale,
         }
         self.meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
         self._booster = booster
@@ -171,7 +223,7 @@ class PairClassifier:
                 for pair in pairs
             ],
             dtype=np.float64,
-        )
+        )[:, _MODEL_COLUMNS]
         probabilities = booster.predict(X)
         return {pair["pair_id"]: float(prob) for pair, prob in zip(pairs, probabilities)}
 

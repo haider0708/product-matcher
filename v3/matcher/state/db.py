@@ -1,0 +1,662 @@
+"""SQLite state store for the whole pipeline (candidate B)."""
+
+import sqlite3
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from ..util import dumps, loads
+
+LABEL_DECISIONS = {"exact_match", "same_family", "related", "reject", "skip"}
+
+BAND_HIGH = 0.75
+BAND_MID = 0.50
+
+_MAX_SQL_VARS = 500
+
+_LABEL_FIELDS = (
+    "pair_id",
+    "left_id",
+    "right_id",
+    "decision",
+    "reason",
+    "reviewer",
+    "created_at",
+    "updated_at",
+)
+_LABEL_JOIN_SELECT = ", ".join(f"l.{name} AS label_{name}" for name in _LABEL_FIELDS)
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs (
+    run_id       TEXT PRIMARY KEY,
+    created_at   TEXT NOT NULL,
+    finished_at  TEXT,
+    status       TEXT NOT NULL,
+    meta_json    TEXT,
+    summary_json TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_runs_created ON runs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS checkpoints (
+    key         TEXT NOT NULL,
+    stage       TEXT NOT NULL,
+    fingerprint TEXT,
+    artifact    TEXT,
+    updated_at  TEXT NOT NULL,
+    PRIMARY KEY (key, stage)
+);
+
+CREATE TABLE IF NOT EXISTS training_pairs (
+    pair_id       TEXT PRIMARY KEY,
+    left_id       TEXT NOT NULL,
+    right_id      TEXT NOT NULL,
+    features_json TEXT NOT NULL,
+    label         INTEGER NOT NULL,
+    source        TEXT NOT NULL,
+    created_at    TEXT NOT NULL,
+    updated_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_training_source ON training_pairs(source);
+
+CREATE TABLE IF NOT EXISTS labels (
+    pair_id    TEXT PRIMARY KEY,
+    left_id    TEXT,
+    right_id   TEXT,
+    decision   TEXT NOT NULL,
+    reason     TEXT,
+    reviewer   TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_labels_decision ON labels(decision);
+CREATE INDEX IF NOT EXISTS idx_labels_created ON labels(created_at);
+
+CREATE TABLE IF NOT EXISTS review_queue (
+    id              INTEGER PRIMARY KEY,
+    run_id          TEXT,
+    pair_id         TEXT NOT NULL UNIQUE,
+    left_id         TEXT,
+    right_id        TEXT,
+    left_shop       TEXT,
+    right_shop      TEXT,
+    rule_confidence REAL,
+    review_reason   TEXT,
+    payload_json    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_queue_order ON review_queue(rule_confidence DESC, id);
+CREATE INDEX IF NOT EXISTS idx_queue_reason ON review_queue(review_reason);
+CREATE INDEX IF NOT EXISTS idx_queue_left_shop ON review_queue(left_shop);
+CREATE INDEX IF NOT EXISTS idx_queue_right_shop ON review_queue(right_shop);
+
+-- A frozen, stratified sample of pairs spanning EVERY route the pipeline takes --
+-- including the ones it auto-accepted and never queued for review. The review queue
+-- only ever holds pairs the pipeline was unsure about, so labelling it can measure the
+-- uncertain band and nothing else; precision on the confident band stayed unmeasurable
+-- until this table existed. Kept separate from review_queue so a pipeline re-run, which
+-- replaces the queue wholesale, cannot disturb the sampling frame. Decisions still land
+-- in `labels`, so they flow into the gold set and into the next run's routing.
+CREATE TABLE IF NOT EXISTS ground_truth (
+    id           INTEGER PRIMARY KEY,
+    sample_id    TEXT NOT NULL,
+    pair_id      TEXT NOT NULL UNIQUE,
+    left_id      TEXT,
+    right_id     TEXT,
+    stratum      TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_gt_stratum ON ground_truth(stratum);
+
+CREATE TABLE IF NOT EXISTS ai_cache (
+    cache_key      TEXT PRIMARY KEY,
+    pair_id        TEXT,
+    model          TEXT,
+    prompt_version TEXT,
+    payload_json   TEXT NOT NULL,
+    created_at     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ai_ledger (
+    id            INTEGER PRIMARY KEY,
+    run_id        TEXT,
+    model         TEXT NOT NULL,
+    tier          TEXT,
+    requests      INTEGER NOT NULL DEFAULT 0,
+    input_tokens  INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cost_usd      REAL NOT NULL DEFAULT 0.0,
+    note          TEXT,
+    created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ledger_run ON ai_ledger(run_id, model, tier);
+
+CREATE TABLE IF NOT EXISTS model_windows (
+    model         TEXT PRIMARY KEY,
+    window_start  REAL NOT NULL,
+    request_count INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS eval_metrics (
+    key          TEXT PRIMARY KEY,
+    metrics_json TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+);
+"""
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+class StateDB:
+    def __init__(self, path):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(str(path), check_same_thread=False, isolation_level=None)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA synchronous=NORMAL")
+        self._conn.execute("PRAGMA busy_timeout=30000")
+        self._conn.executescript(SCHEMA)
+
+    # ---------------------------------------------------------------- plumbing
+
+    def _query(self, sql, params=()):
+        with self._lock:
+            return self._conn.execute(sql, params).fetchall()
+
+    def _write(self, sql, params=()):
+        with self._lock:
+            self._conn.execute(sql, params)
+
+    def _write_many(self, sql, rows):
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.executemany(sql, rows)
+            except Exception:
+                self._conn.rollback()
+                raise
+            self._conn.commit()
+
+    def close(self):
+        with self._lock:
+            conn, self._conn = self._conn, None
+            if conn is None:
+                return
+            try:
+                conn.commit()
+            except sqlite3.Error:
+                pass
+            conn.close()
+
+    # ---------------------------------------------------------------- runs
+
+    def create_run(self, meta=None):
+        run_id = datetime.now(timezone.utc).strftime("run_%Y%m%d_%H%M%S_%f")
+        self._write(
+            "INSERT INTO runs(run_id, created_at, status, meta_json) VALUES(?,?,?,?)",
+            (run_id, _now(), "running", dumps(meta) if meta is not None else None),
+        )
+        return run_id
+
+    def finish_run(self, run_id, status, summary=None):
+        self._write(
+            "UPDATE runs SET status=?, finished_at=?, summary_json=? WHERE run_id=?",
+            (status, _now(), dumps(summary) if summary is not None else None, run_id),
+        )
+
+    def latest_run(self):
+        rows = self._query("SELECT * FROM runs ORDER BY created_at DESC, rowid DESC LIMIT 1")
+        if not rows:
+            return None
+        run = dict(rows[0])
+        run["meta"] = loads(run["meta_json"]) if run["meta_json"] else {}
+        run["summary"] = loads(run["summary_json"]) if run["summary_json"] else {}
+        return run
+
+    # ---------------------------------------------------------------- checkpoints
+
+    def get_checkpoint(self, key, stage):
+        rows = self._query("SELECT * FROM checkpoints WHERE key=? AND stage=?", (key, stage))
+        return dict(rows[0]) if rows else None
+
+    def set_checkpoint(self, key, stage, fingerprint, artifact):
+        self._write(
+            """INSERT INTO checkpoints(key, stage, fingerprint, artifact, updated_at)
+               VALUES(?,?,?,?,?)
+               ON CONFLICT(key, stage) DO UPDATE SET
+                   fingerprint=excluded.fingerprint,
+                   artifact=excluded.artifact,
+                   updated_at=excluded.updated_at""",
+            (key, stage, fingerprint, artifact, _now()),
+        )
+
+    # ---------------------------------------------------------------- training pairs
+
+    def add_training_pairs(self, rows):
+        if not rows:
+            return 0
+        now = _now()
+        payload = [
+            (pair_id, left_id, right_id, dumps(features), int(label), source, now, now)
+            for pair_id, left_id, right_id, features, label, source in rows
+        ]
+        self._write_many(
+            """INSERT INTO training_pairs
+                   (pair_id, left_id, right_id, features_json, label, source, created_at, updated_at)
+               VALUES(?,?,?,?,?,?,?,?)
+               ON CONFLICT(pair_id) DO UPDATE SET
+                   left_id=excluded.left_id,
+                   right_id=excluded.right_id,
+                   features_json=excluded.features_json,
+                   label=excluded.label,
+                   source=excluded.source,
+                   updated_at=excluded.updated_at""",
+            payload,
+        )
+        return len(payload)
+
+    def count_training_pairs(self):
+        return int(self._query("SELECT COUNT(*) AS n FROM training_pairs")[0]["n"])
+
+    def load_training_pairs(self):
+        rows = self._query("SELECT pair_id, features_json, label FROM training_pairs ORDER BY rowid")
+        features = [loads(row["features_json"]) for row in rows]
+        labels = [int(row["label"]) for row in rows]
+        pair_ids = [row["pair_id"] for row in rows]
+        return features, labels, pair_ids
+
+    # ---------------------------------------------------------------- labels
+
+    def save_label(self, pair_id, left_id, right_id, decision, reason="", reviewer="human"):
+        now = _now()
+        self._write(
+            """INSERT INTO labels
+                   (pair_id, left_id, right_id, decision, reason, reviewer, created_at, updated_at)
+               VALUES(?,?,?,?,?,?,?,?)
+               ON CONFLICT(pair_id) DO UPDATE SET
+                   left_id=excluded.left_id,
+                   right_id=excluded.right_id,
+                   decision=excluded.decision,
+                   reason=excluded.reason,
+                   reviewer=excluded.reviewer,
+                   updated_at=excluded.updated_at""",
+            (pair_id, left_id, right_id, decision, reason, reviewer, now, now),
+        )
+        return pair_id
+
+    def delete_label(self, pair_id):
+        """Undo a decision. Returns True if a label was actually removed.
+
+        Labelling is a keyboard-speed activity and a misfire is a data error that
+        outlives the session -- labels override the pipeline on the next run. Without
+        an undo the only remedy is re-labelling from memory, which is worse.
+        """
+        with self._lock:
+            cursor = self._conn.execute("DELETE FROM labels WHERE pair_id = ?", (pair_id,))
+            return cursor.rowcount > 0
+
+    def load_labels(self):
+        rows = self._query(f"SELECT {', '.join(_LABEL_FIELDS)} FROM labels")
+        return {row["pair_id"]: dict(row) for row in rows}
+
+    # ---------------------------------------------------------------- ground truth
+
+    def replace_ground_truth(self, sample_id, items):
+        """Install a new sampling frame, dropping any previous one."""
+        rows = [
+            (
+                sample_id,
+                item["pair_id"],
+                item["left"]["id"],
+                item["right"]["id"],
+                item["stratum"],
+                dumps(item),
+                _now(),
+            )
+            for item in items
+        ]
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute("DELETE FROM ground_truth")
+                self._conn.executemany(
+                    """INSERT OR REPLACE INTO ground_truth
+                           (sample_id, pair_id, left_id, right_id, stratum, payload_json, created_at)
+                       VALUES(?,?,?,?,?,?,?)""",
+                    rows,
+                )
+            except Exception:
+                self._conn.rollback()
+                raise
+            self._conn.commit()
+        return len(rows)
+
+    def query_ground_truth(self, offset=0, limit=50, stratum=None, labeled=None):
+        where, params = [], []
+        if stratum:
+            where.append("g.stratum = ?")
+            params.append(stratum)
+        if labeled is True:
+            where.append("l.pair_id IS NOT NULL")
+        elif labeled is False:
+            where.append("l.pair_id IS NULL")
+        clause = (" WHERE " + " AND ".join(where)) if where else ""
+        total = int(
+            self._query(
+                "SELECT COUNT(*) AS n FROM ground_truth g "
+                "LEFT JOIN labels l ON l.pair_id = g.pair_id" + clause,
+                params,
+            )[0]["n"]
+        )
+        rows = self._query(
+            f"SELECT g.payload_json, {_LABEL_JOIN_SELECT} FROM ground_truth g "
+            "LEFT JOIN labels l ON l.pair_id = g.pair_id" + clause + " ORDER BY g.id ASC LIMIT ? OFFSET ?",
+            [*params, limit, offset],
+        )
+        items = []
+        for row in rows:
+            item = loads(row["payload_json"])
+            item["label"] = (
+                None
+                if row["label_pair_id"] is None
+                else {name: row[f"label_{name}"] for name in _LABEL_FIELDS}
+            )
+            items.append(item)
+        return items, total
+
+    def ground_truth_stats(self):
+        """Per-stratum progress, plus the confusion against what the pipeline decided.
+
+        `pipeline_decision` is stored on each sampled pair, so agreement can be computed
+        the moment a label lands -- this is the only place precision is measured against
+        something other than a model.
+        """
+        rows = self._query(
+            "SELECT g.stratum, g.payload_json, l.decision FROM ground_truth g "
+            "LEFT JOIN labels l ON l.pair_id = g.pair_id"
+        )
+        strata = {}
+        for row in rows:
+            payload = loads(row["payload_json"])
+            bucket = strata.setdefault(
+                row["stratum"], {"stratum": row["stratum"], "total": 0, "labeled": 0, "agree": 0, "disagree": 0}
+            )
+            bucket["total"] += 1
+            if row["decision"] is None or row["decision"] == "skip":
+                continue
+            bucket["labeled"] += 1
+            # The pipeline said "matched" or it did not; `same_family` and `related` are
+            # not exact matches, so they count as disagreement with a match decision.
+            human_match = row["decision"] == "exact_match"
+            if human_match == bool(payload.get("pipeline_matched")):
+                bucket["agree"] += 1
+            else:
+                bucket["disagree"] += 1
+        for bucket in strata.values():
+            decided = bucket["agree"] + bucket["disagree"]
+            bucket["agreement"] = round(bucket["agree"] / decided, 4) if decided else None
+        return {
+            "strata": sorted(strata.values(), key=lambda b: b["stratum"]),
+            "total": sum(b["total"] for b in strata.values()),
+            "labeled": sum(b["labeled"] for b in strata.values()),
+        }
+
+    # ---------------------------------------------------------------- review queue
+
+    def replace_review_queue(self, run_id, items):
+        rows = [
+            (
+                run_id,
+                item["pair_id"],
+                item["left"]["id"],
+                item["right"]["id"],
+                item["left"].get("shop"),
+                item["right"].get("shop"),
+                item.get("rule_confidence"),
+                item.get("review_reason"),
+                dumps(item),
+            )
+            for item in items
+        ]
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                # One active queue by design: query_review_queue/review_queue_stats are not
+                # run-scoped, so leaving the previous run's rows in place would serve a mix
+                # of two runs. Human decisions are NOT lost -- they live in `labels`, keyed
+                # by pair_id, and are re-joined on read. Only the working set is displaced,
+                # and the count is returned so the caller can say so out loud.
+                displaced = self._conn.execute("SELECT COUNT(*) FROM review_queue").fetchone()[0]
+                self._conn.execute("DELETE FROM review_queue")
+                self._conn.executemany(
+                    """INSERT OR REPLACE INTO review_queue
+                           (run_id, pair_id, left_id, right_id, left_shop, right_shop,
+                            rule_confidence, review_reason, payload_json)
+                       VALUES(?,?,?,?,?,?,?,?,?)""",
+                    rows,
+                )
+            except Exception:
+                self._conn.rollback()
+                raise
+            self._conn.commit()
+        return len(rows), displaced
+
+    def query_review_queue(self, offset=0, limit=50, shop=None, reason=None, band=None, labeled=None):
+        where, params = [], []
+        if reason:
+            where.append("q.review_reason = ?")
+            params.append(reason)
+        if shop:
+            where.append("(q.left_shop = ? OR q.right_shop = ?)")
+            params.extend([shop, shop])
+        if band == "high":
+            where.append("q.rule_confidence >= ?")
+            params.append(BAND_HIGH)
+        elif band == "mid":
+            where.append("q.rule_confidence >= ? AND q.rule_confidence < ?")
+            params.extend([BAND_MID, BAND_HIGH])
+        elif band == "low":
+            where.append("q.rule_confidence < ?")
+            params.append(BAND_MID)
+        if labeled is True:
+            where.append("l.pair_id IS NOT NULL")
+        elif labeled is False:
+            where.append("l.pair_id IS NULL")
+        clause = (" WHERE " + " AND ".join(where)) if where else ""
+
+        total = int(
+            self._query(
+                "SELECT COUNT(*) AS n FROM review_queue q "
+                "LEFT JOIN labels l ON l.pair_id = q.pair_id" + clause,
+                params,
+            )[0]["n"]
+        )
+        rows = self._query(
+            f"SELECT q.payload_json, {_LABEL_JOIN_SELECT} FROM review_queue q "
+            "LEFT JOIN labels l ON l.pair_id = q.pair_id"
+            + clause
+            + " ORDER BY q.rule_confidence DESC, q.id ASC LIMIT ? OFFSET ?",
+            [*params, limit, offset],
+        )
+        items = []
+        for row in rows:
+            item = loads(row["payload_json"])
+            if row["label_pair_id"] is None:
+                item["label"] = None
+            else:
+                item["label"] = {name: row[f"label_{name}"] for name in _LABEL_FIELDS}
+            items.append(item)
+        return items, total
+
+    def review_queue_stats(self):
+        total = int(self._query("SELECT COUNT(*) AS n FROM review_queue")[0]["n"])
+        labeled = int(
+            self._query(
+                "SELECT COUNT(*) AS n FROM review_queue q JOIN labels l ON l.pair_id = q.pair_id"
+            )[0]["n"]
+        )
+        reasons = self._query(
+            "SELECT review_reason AS reason, COUNT(*) AS n FROM review_queue "
+            "GROUP BY review_reason ORDER BY n DESC"
+        )
+        shops = self._query(
+            "SELECT shop, COUNT(*) AS n FROM ("
+            "  SELECT left_shop AS shop FROM review_queue"
+            "  UNION ALL"
+            "  SELECT right_shop AS shop FROM review_queue"
+            ") GROUP BY shop ORDER BY n DESC"
+        )
+        decisions = self._query(
+            "SELECT decision, COUNT(*) AS n FROM labels GROUP BY decision ORDER BY n DESC"
+        )
+        throughput = self._query(
+            "SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS n FROM labels "
+            "WHERE created_at >= date('now', '-14 day') GROUP BY day ORDER BY day DESC"
+        )
+        return {
+            "total": total,
+            "labeled": labeled,
+            "reasons": [dict(row) for row in reasons],
+            "shops": [dict(row) for row in shops],
+            "decisions": [dict(row) for row in decisions],
+            "throughput": [dict(row) for row in throughput],
+        }
+
+    # ---------------------------------------------------------------- ai cache
+
+    def ai_cache_get_many(self, keys):
+        unique = list(dict.fromkeys(keys))
+        if not unique:
+            return {}
+        hits = {}
+        for start in range(0, len(unique), _MAX_SQL_VARS):
+            chunk = unique[start : start + _MAX_SQL_VARS]
+            placeholders = ",".join("?" * len(chunk))
+            rows = self._query(
+                f"SELECT cache_key, payload_json FROM ai_cache WHERE cache_key IN ({placeholders})",
+                chunk,
+            )
+            for row in rows:
+                try:
+                    hits[row["cache_key"]] = loads(row["payload_json"])
+                except ValueError:
+                    continue
+        return hits
+
+    def ai_cache_set_many(self, rows):
+        if not rows:
+            return 0
+        now = _now()
+        payload = [
+            (cache_key, pair_id, model, prompt_version, dumps(value), now)
+            for cache_key, pair_id, model, prompt_version, value in rows
+        ]
+        self._write_many(
+            """INSERT INTO ai_cache
+                   (cache_key, pair_id, model, prompt_version, payload_json, created_at)
+               VALUES(?,?,?,?,?,?)
+               ON CONFLICT(cache_key) DO UPDATE SET
+                   pair_id=excluded.pair_id,
+                   model=excluded.model,
+                   prompt_version=excluded.prompt_version,
+                   payload_json=excluded.payload_json,
+                   created_at=excluded.created_at""",
+            payload,
+        )
+        return len(payload)
+
+    # ---------------------------------------------------------------- ledger + quotas
+
+    def add_ledger_entry(
+        self, run_id, model, tier, requests, input_tokens, output_tokens, cost, note=None
+    ):
+        self._write(
+            """INSERT INTO ai_ledger
+                   (run_id, model, tier, requests, input_tokens, output_tokens, cost_usd, note, created_at)
+               VALUES(?,?,?,?,?,?,?,?,?)""",
+            (
+                run_id,
+                model,
+                tier,
+                int(requests),
+                int(input_tokens),
+                int(output_tokens),
+                float(cost),
+                note,
+                _now(),
+            ),
+        )
+
+    def consumption_by_model(self, run_id):
+        rows = self._query(
+            """SELECT model, tier,
+                      COALESCE(SUM(requests), 0) AS requests,
+                      COALESCE(SUM(input_tokens), 0) AS input_tokens,
+                      COALESCE(SUM(output_tokens), 0) AS output_tokens,
+                      COALESCE(SUM(cost_usd), 0.0) AS cost_usd
+               FROM ai_ledger WHERE run_id = ?
+               GROUP BY model, tier
+               ORDER BY cost_usd DESC, requests DESC""",
+            (run_id,),
+        )
+        return [
+            {
+                "model": row["model"],
+                "tier": row["tier"],
+                "requests": int(row["requests"]),
+                "input_tokens": int(row["input_tokens"]),
+                "output_tokens": int(row["output_tokens"]),
+                "cost_usd": float(row["cost_usd"]),
+            }
+            for row in rows
+        ]
+
+    def total_spend(self):
+        return float(self._query("SELECT COALESCE(SUM(cost_usd), 0.0) AS total FROM ai_ledger")[0]["total"])
+
+    def take_window_slot(self, model, max_requests, window_seconds):
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._conn.execute(
+                    "SELECT window_start, request_count FROM model_windows WHERE model = ?", (model,)
+                ).fetchone()
+                now = time.time()
+                start = row["window_start"] if row else now
+                count = row["request_count"] if row else 0
+                if now - start >= window_seconds:
+                    self._upsert_window(model, now, 1)
+                elif count >= max_requests:
+                    self._conn.commit()
+                    return False
+                else:
+                    self._upsert_window(model, start, count + 1)
+            except Exception:
+                self._conn.rollback()
+                raise
+            self._conn.commit()
+            return True
+
+    def _upsert_window(self, model, window_start, request_count):
+        self._conn.execute(
+            """INSERT INTO model_windows(model, window_start, request_count) VALUES(?,?,?)
+               ON CONFLICT(model) DO UPDATE SET
+                   window_start=excluded.window_start,
+                   request_count=excluded.request_count""",
+            (model, window_start, request_count),
+        )
+
+    # ---------------------------------------------------------------- eval metrics
+
+    def save_eval_metrics(self, key, metrics):
+        self._write(
+            """INSERT INTO eval_metrics(key, metrics_json, created_at) VALUES(?,?,?)
+               ON CONFLICT(key) DO UPDATE SET
+                   metrics_json=excluded.metrics_json,
+                   created_at=excluded.created_at""",
+            (key, dumps(metrics), _now()),
+        )

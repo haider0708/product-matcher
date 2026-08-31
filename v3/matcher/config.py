@@ -8,7 +8,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 class DataConfig(BaseModel):
-    input_root: str = "../legacy v2/ALL DATA/merged_data_new/retail"
+    input_root: str = "retail fresh data"
     output_root: str = "output"
     state_db: str = "state/matcher_v3.sqlite"
     cache_dir: str = ".cache"
@@ -29,10 +29,22 @@ class EmbeddingConfig(BaseModel):
 
 
 class RerankerConfig(BaseModel):
+    # The model's IDENTITY, and part of the reranker cache key. Must stay portable: it
+    # named a local directory for a while, which put one machine's filesystem layout in
+    # the committed config and made a fresh clone fail at load time.
     model: str = "BAAI/bge-reranker-v2-m3"
+    # Where those weights actually live, when they are not coming from the hub. Separate
+    # from `model` so pointing at a hand-fetched copy does not change the cache identity
+    # and silently orphan every score already computed. Leave empty to use the hub.
+    model_path: str = ""
     batch_size: int = 16
     accept_threshold: float = 0.93
     reject_threshold: float = 0.10
+
+    @property
+    def resolved_model_path(self):
+        """Local weights directory, env first so it never has to be committed."""
+        return os.environ.get("MATCHER_RERANKER_MODEL_PATH") or self.model_path
 
 
 class ClassifierConfig(BaseModel):
@@ -72,17 +84,27 @@ class ModelPrice(BaseModel):
 
 class AIConfig(BaseModel):
     enabled: bool = True
-    base_url: str = "https://opencode.ai/zen/v1"
-    # Go subscription endpoint (separate quota pool from Zen pay-per-token).
+    # "anthropic" -> native Messages API (direct or Azure AI Foundry); "opencode" -> OpenAI-compatible.
+    provider: str = "anthropic"
+    base_url: str = "https://amien.services.ai.azure.com/anthropic/v1"
+    # Second endpoint; unused by the anthropic provider but kept for the opencode backend.
     go_base_url: str = "https://opencode.ai/zen/go/v1"
-    api_key_env: str = "OPENCODE_API_KEY"
+    api_key_env: str = "ANTHROPIC_FOUNDRY_API_KEY"
+    anthropic_version: str = "2023-06-01"
+    max_output_tokens: int = 4096
+    # "disabled" pins Opus 5's adaptive thinking off; "adaptive" restores the endpoint
+    # default; "" omits the field entirely for backends that reject it.
+    thinking: str = "disabled"
     budget_usd: float = 20.0
     batch_pairs: int = 8
     concurrency: int = 6
     request_timeout: float = 150.0
     max_retries: int = 4
-    backoff_base_seconds: float = 2.0
-    cooldown_seconds: float = 90.0
+    backoff_base_seconds: float = 5.0
+    # 429 -> bench the model for this long, doubling per consecutive 429 up to MAX_COOLDOWN.
+    cooldown_seconds: float = 150.0
+    # Transport/5xx errors recover fast; they are not quota problems.
+    failure_cooldown_seconds: float = 5.0
     circuit_breaker_failures: int = 6
     exact_promotion_confidence: float = 0.92
     family_confidence: float = 0.75
@@ -134,6 +156,10 @@ class Config(BaseModel):
     @property
     def output_root(self):
         return self.resolve(self.data.output_root)
+
+    @property
+    def project_root(self):
+        return PROJECT_ROOT
 
     @property
     def state_db_path(self):

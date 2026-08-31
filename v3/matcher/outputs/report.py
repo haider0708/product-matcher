@@ -103,16 +103,24 @@ def render_report(summary, consumption, clusters, families, review_queue, suspic
 
     eval_rows = (
         "".join(
-            "<tr>"
-            f"<td>{html.escape(str(row.get('layer')))}</td>"
+            # `blind` means the layer decided nothing on its label set, so its blank
+            # precision is an absence of measurement, not an absence of errors. It is
+            # spelled out in the row because that distinction is what the first run missed.
+            f"<tr{' style=\"background:#fff4f4\"' if row.get('blind') else ''}>"
+            f"<td>{html.escape(str(row.get('layer')))}"
+            f"<span style=\"color:#8a99a8\"> / {html.escape(str(row.get('label_tier', 'gold')))}</span></td>"
             f"<td>{row.get('support', 0):,}</td>"
-            f"<td>{_pct(row.get('precision'))}</td>"
+            f"<td>{_pct(row.get('coverage'))}</td>"
+            f"<td>{'UNMEASURED' if row.get('blind') else _pct(row.get('precision'))}</td>"
             f"<td>{_pct(row.get('recall'))}</td>"
             f"<td>{_pct(row.get('f1'))}</td>"
             "</tr>"
+            # Sweep rows carry a `sweep` table rather than a single score; they are written
+            # to run_summary.json for analysis and skipped in this summary view.
             for row in (summary.get("eval_metrics") or [])
+            if "sweep" not in row
         )
-        or '<tr><td colspan="5">No golden set yet - run `matcher eval`</td></tr>'
+        or '<tr><td colspan="6">No golden set yet - run `matcher eval`</td></tr>'
     )
 
     metric_html = "".join(
@@ -151,8 +159,8 @@ def render_report(summary, consumption, clusters, families, review_queue, suspic
   <h2>Model Consumption</h2>
   <table><thead><tr><th>Model</th><th>Tier</th><th>Requests</th><th>Input tokens</th><th>Output tokens</th><th>Cost</th></tr></thead>
   <tbody>{model_rows}</tbody></table>
-  <h2>Quality Metrics (golden set)</h2>
-  <table><thead><tr><th>Layer</th><th>Support</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
+  <h2>Quality Metrics <span style="font-weight:400;color:#8a99a8">&mdash; gold = identifiers + human labels; silver_llm = Opus verdicts, not ground truth</span></h2>
+  <table><thead><tr><th>Layer / labels</th><th>Support</th><th>Coverage</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead>
   <tbody>{eval_rows}</tbody></table>
   <h2>Per-Shop Match Coverage</h2>
   <table><thead><tr><th>Shop</th><th>Products</th><th>Matched</th><th>Coverage</th></tr></thead>

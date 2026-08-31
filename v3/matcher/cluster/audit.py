@@ -3,10 +3,24 @@
 from ..embed.ann import topk_for_queries
 from ..score.rules import HARD_CONFLICTS
 
+EMPTY: frozenset[str] = frozenset()
 
-def sanity_check_clusters(clusters, products_by_id):
-    """Flag suspicious clusters: hard conflicts inside, or way too many products per shop."""
+
+def sanity_check_clusters(clusters, products_by_id, cannot_link=None):
+    """Flag suspicious clusters: hard conflicts inside, or way too many products per shop.
+
+    `cannot_link` (pairs some tier explicitly rejected) is checked as a belt-and-braces
+    guard. Constrained clustering should make it impossible for one to survive, so any hit
+    here means the constraint was bypassed -- which is precisely how this went unnoticed
+    for so long: the checks only ever looked at the edges that were *accepted*.
+    """
     suspicious = []
+    # Adjacency, not the raw pair set: scanning every pair inside a cluster is quadratic in
+    # cluster size, and oversized clusters are exactly the ones this check exists to catch.
+    forbidden: dict[str, set[str]] = {}
+    for left, right in cannot_link or ():
+        forbidden.setdefault(left, set()).add(right)
+        forbidden.setdefault(right, set()).add(left)
     for cluster in clusters:
         reasons = []
         hard = set(cluster.get("conflicts", [])) & HARD_CONFLICTS
@@ -16,6 +30,12 @@ def sanity_check_clusters(clusters, products_by_id):
         shop_count = max(1, len(cluster.get("shops", [])))
         if member_count / shop_count > 2.0 and member_count > 6:
             reasons.append("oversized_cluster")
+        if forbidden:
+            ids = {m["id"] for members in cluster.get("members", {}).values() for m in members}
+            # Halved: every violating pair is seen once from each endpoint.
+            violations = sum(len(forbidden.get(pid, EMPTY) & ids) for pid in ids) // 2
+            if violations:
+                reasons.append(f"rejected_pairs_inside:{violations}")
         if reasons:
             suspicious.append({"cluster_id": cluster["cluster_id"], "reasons": reasons})
     return suspicious

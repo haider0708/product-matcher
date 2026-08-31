@@ -1,7 +1,7 @@
 data:
   # Relative paths resolve against the v3/ project root.
-  input_root: "../legacy v2/ALL DATA/merged_data_new/retail"
-  output_root: "output"
+  input_root: "retail fresh data"
+  output_root: "retail matches"
   state_db: "state/matcher_v3.sqlite"
   cache_dir: ".cache"
   logs_dir: "logs"
@@ -19,14 +19,50 @@ embedding:
 
 reranker:
   model: "BAAI/bge-reranker-v2-m3"
-  batch_size: 16   # conservative for 6 GB GPUs (bge-m3 + reranker do not coexist)
-  # score >= accept and no hard rule conflicts -> auto-match
-  accept_threshold: 0.93
+  # This network corrupts long TLS streams, so on the machine that produced the shipped
+  # run the weights had to be fetched by hand in verified parallel ranges and sha256-checked
+  # against the upstream blob hash. Point `model_path` (or MATCHER_RERANKER_MODEL_PATH,
+  # which wins) at that directory to load it instead of the hub. Left empty here because a
+  # path is machine-specific: hardcoding one is what previously made a fresh clone fail.
+  # It is deliberately NOT part of the cache key -- same weights, same scores.
+  model_path: ""
+  # 16 was sized for a 6 GB GPU. Measured on this CPU (8 cores, no CUDA):
+  # 16 -> 6.2 pairs/s, 32 -> 8.9, 64 -> 8.1. 32 wins; past that, padding waste
+  # outweighs the better BLAS utilisation.
+  batch_size: 32
+  # score >= accept and no hard rule conflicts -> auto-match.
+  #
+  # Was 0.93, which auto-accepted 172,735 pairs -- 81.8% of all cluster edges -- with no
+  # downstream check of any kind. Audited after the 2026-08-30 run: ~1 edge in 3 was wrong,
+  # and the damage compounds through union-find (cluster c_000014 reached 1,149 members by
+  # chaining every Focus hob and oven into one "product"). Error rate fell off sharply with
+  # score: 65-71% wrong at 0.93-0.95, 42% at 0.98-0.995, 12-22% above 0.999.
+  #
+  # 0.999 then kept the top band as a free auto-accept and vetoed the rest ($704, 2026-08-30).
+  # That still left 62,329 unadjudicated edges, and they still carried the errors the band
+  # was supposed to be clean of -- the "Lot de 10 pieces" IC merged with the single IC scores
+  # 0.9991. 12-22% wrong is not a rate you hand to union-find, where one bad edge merges two
+  # whole clusters.
+  #
+  # So the gate is now deliberately unreachable: cross-encoder scores are sigmoid outputs in
+  # [0,1] and 1.01 cannot be met. The reranker keeps its real job -- throwing out the 83,348
+  # obvious non-pairs cheaply, which is what a bi-encoder-then-cross-encoder cascade is for --
+  # and every surviving pair gets an Opus verdict. Nothing enters a cluster unadjudicated.
+  #
+  # Side effect worth having: every reranker-scored pair now carries a label, so
+  # evaluation.py can finally measure this tier instead of reporting `decided 0`.
+  accept_threshold: 1.01
   # score <= reject -> auto-reject
   reject_threshold: 0.10
 
 classifier:
-  enabled: true
+  # Off for the veto run. The training table is now 73% LLM-derived rows (43,798 of
+  # 59,798) so MIN_RERANKER_COVERAGE would finally let this tier train -- but an
+  # unvalidated middle tier silently resolving ~100k pairs is the exact failure this run
+  # exists to undo. This run produces the first honest validation set for it: 109,522
+  # pairs carrying both a reranker score and an Opus verdict. Re-enable once measured
+  # against those.
+  enabled: false
   accept_threshold: 0.97
   reject_threshold: 0.03
   min_training_pairs: 500
@@ -39,7 +75,12 @@ scoring:
   auto_match_threshold: 0.92
   auto_reject_threshold: 0.50
   review_threshold: 0.75
-  max_review_queue: 50000
+  # The queue is SQLite-backed and paginated, so this bounds a table, not a payload:
+  # 50,000 was silently dropping 83,512 of 133,512 eligible pairs, and because the queue
+  # is sorted by rule_confidence descending the cut fell exactly on the least
+  # rule-supported -- i.e. most genuinely ambiguous -- end. Set well clear of the current
+  # volume so the number a reviewer sees is the real backlog.
+  max_review_queue: 300000
 
 audit:
   neighbor_top_k: 5
@@ -48,150 +89,80 @@ audit:
 
 ai:
   enabled: true
-  base_url: "https://opencode.ai/zen/v1"        # Zen: free + pay-per-token models
-  go_base_url: "https://opencode.ai/zen/go/v1"  # Go: subscription quota pool
-  api_key_env: "OPENCODE_API_KEY"
-  budget_usd: 20.0
-  batch_pairs: 8
-  concurrency: 6
+  # Anthropic Messages API hosted on Azure AI Foundry. The native /messages shape,
+  # not /chat/completions — see matcher/ai/anthropic_client.py.
+  provider: "anthropic"
+  base_url: "https://amien.services.ai.azure.com/anthropic/v1"
+  go_base_url: "https://amien.services.ai.azure.com/anthropic/v1"  # unused by this provider
+  api_key_env: "ANTHROPIC_FOUNDRY_API_KEY"
+  anthropic_version: "2023-06-01"
+  # Opus 5 thinks adaptively unless told otherwise, and thinking bills as output at
+  # $75/M for reasoning this prompt never asks to see. Measured over 8 identical 24-pair
+  # batches it fired on 3, costing 889-1639 extra output tokens each. Pinning it off cut
+  # $0.00839 -> $0.00696 per pair AND raised rerun self-agreement from 0.906 to 0.969.
+  thinking: "disabled"
+  # A terse batch of 24 verdicts measured 526 output tokens. max_tokens is a ceiling,
+  # not a charge, so this is set well clear of that to make truncation impossible;
+  # with thinking off there is no mechanism left for a response to run away.
+  max_output_tokens: 2048
+  # Runaway guard, not a spending target. Measured cost is $0.00696/pair over ~426k
+  # pairs = ~$3.0k, so this only trips if something is structurally wrong. It is set
+  # high on purpose: a budget stop routes every remaining pair to human review, which
+  # damages the results, so it must never fire during a healthy run.
+  budget_usd: 12000.0
+  # 24 measured cheapest per pair: the ~260-token system prompt amortises over three
+  # times as many pairs as at 8, and per-pair input is flat at ~365 tokens. All 192
+  # verdicts across the thinking comparison parsed cleanly at this size.
+  batch_pairs: 24
+  # Probed against the live deployment with thinking off: 24 requests at 8 gave 31.7
+  # pairs/s, at 16 gave 50.9, with zero 429s either time and p95 latency flat at ~6s.
+  # 16 puts the whole ~426k AI stage at ~2.3 h. Not raised further because the probe
+  # was a short burst -- a per-minute quota it rode under could still bite over hours,
+  # and the four router lanes only absorb throttling gracefully if it is occasional.
+  concurrency: 16
   request_timeout: 150
   max_retries: 4
-  backoff_base_seconds: 2.0
-  cooldown_seconds: 90
+  backoff_base_seconds: 5.0
+  # Rate-limit policy: a 429 benches that lane for 2.5 min and it resumes the moment
+  # the cooldown expires (Retry-After is honored as a floor). Repeated 429s double it,
+  # capped at MAX_COOLDOWN = 30 min.
+  cooldown_seconds: 150
+  # Transport/5xx errors are not quota problems, so they retry after 5s.
+  failure_cooldown_seconds: 5
   circuit_breaker_failures: 6
-  exact_promotion_confidence: 0.92
+  # 0.92 sent 45,459 of Opus's 58,479 exact_match verdicts to human review instead of
+  # promoting them. The 0.90-0.92 band was sampled and measured 96.9% and 99.2% precise,
+  # and the model piles up on round numbers (7,891 verdicts sit at exactly 0.90), so the
+  # old gate was cutting through a spike rather than between two populations.
+  exact_promotion_confidence: 0.90
   family_confidence: 0.75
-  # STRICT priority order (user-mandated) — free models ALWAYS tried first:
-  #   1. go       — ALL Go subscription models (free within $12/5h quota)
-  #   2. free     — ALL Zen free models ($0), best quality first
-  #   3. go_paid  — Go endpoint beyond free quota (paid, cheapest first)
-  #   4. paid     — gpt-5-nano first ($0.05, the cheapest model on Zen),
-  #                 then remaining Zen paid models cheapest first
+  # Single deployment: claude-opus-5 on Foundry. The router still walks the tier
+  # order (go -> free -> go_paid -> paid); only `paid` is populated, so every call
+  # goes to Opus 5 and every call is priced into the ledger.
   #
-  # The router's pick() iterates from tier 1 every call, so when a free model's
-  # cooldown expires or its 5h quota window resets, the router instantly goes
-  # back to free models — "always prioritize the free models" is automatic.
-  #
-  # Go usage limits (docs, Jul 2026): $12 / 5h, $30 / week, $60 / month.
-  # deepseek-v4-flash: 31,650 req/5h, mimo-v2.5: 30,100 req/5h (cheapest burn).
-  # /chat/completions works universally on both endpoints (verified).
+  # The four entries are LANES over the same deployment, not four models. With one
+  # ModelState a single 429 would bench Opus for every worker at once and stall the
+  # whole pipeline for 2.5 min; with four, a 429 only benches the lane that hit it
+  # and the others keep going. If the limit is genuinely saturated all four lanes
+  # cool down in turn, which degrades into the same global pause the user asked for.
   tiers:
-    # --- Tier 1: free models on Go (subscription quota) ---
-    # Ordered by input price; per-model quotas prevent overusing the cheap ones.
-    go:
-      - deepseek-v4-flash          # $0.14 in  — 31,650 req/5h
-      - mimo-v2.5                  # $0.14 in  — 30,100 req/5h
-      - qwen3.5-plus              # $0.20 in  — ~4,300 req/5h
-      - minimax-m2.7              # $0.30 in  — 3,400 req/5h
-      - minimax-m3                # $0.30 in  — 3,200 req/5h
-      - minimax-m2.5              # $0.30 in  — ~3,000 req/5h
-      - qwen3.7-plus              # $0.40 in  — 4,300 req/5h
-      - qwen3.6-plus              # $0.50 in  — 3,300 req/5h
-      - kimi-k2.5                 # $0.60 in  — ~1,500 req/5h
-      - kimi-k2.6                 # $0.95 in  — 1,150 req/5h
-      - kimi-k2.7-code            # $0.95 in  — 1,350 req/5h
-      - glm-5                     # $1.00 in  — ~880 req/5h
-      - glm-5.1                   # $1.40 in  — 880 req/5h
-      - glm-5.2                   # $1.40 in  — 880 req/5h
-      - deepseek-v4-pro           # $1.74 in  — 3,450 req/5h
-      - mimo-v2.5-pro             # $1.74 in  — 3,250 req/5h
-      - qwen3.7-max               # $2.50 in  — 950 req/5h
-      - hy3-preview               # price unknown
-      - mimo-v2-omni              # price unknown
-      - mimo-v2-pro               # price unknown
-
-    # --- Tier 2: free models on Zen ($0) ---
-    free:
-      - deepseek-v4-flash-free
-      - mimo-v2.5-free
-      - nemotron-3-ultra-free
-      - north-mini-code-free
-      - big-pickle
-      - hy3-free
-
-    # --- Tier 3: models on Go (paid, beyond free quota) ---
-    # Same 20 Go models, cheapest first. Requires 'Use balance' enabled in
-    # the OpenCode console to bill Zen balance after the free quota is exhausted.
-    go_paid:
-      - deepseek-v4-flash
-      - mimo-v2.5
-      - qwen3.5-plus
-      - minimax-m2.7
-      - minimax-m3
-      - minimax-m2.5
-      - qwen3.7-plus
-      - qwen3.6-plus
-      - kimi-k2.5
-      - kimi-k2.6
-      - kimi-k2.7-code
-      - glm-5
-      - glm-5.1
-      - glm-5.2
-      - deepseek-v4-pro
-      - mimo-v2.5-pro
-      - qwen3.7-max
-      - hy3-preview
-      - mimo-v2-omni
-      - mimo-v2-pro
-
-    # --- Tier 4: Zen paid (gpt-5-nano first, then cheapest-first) ---
-    # gpt-5-nano is the primary paid fallback ($0.05 in — cheapest model on Zen).
+    go: []
+    free: []
+    go_paid: []
     paid:
-      - gpt-5-nano                # $0.05 in / $0.40 out  ← primary fallback
-      - gpt-5.4-nano              # $0.20 in / $1.25 out
-      - minimax-m2.7              # $0.30 in / $1.20 out
-      - minimax-m3                # $0.30 in / $1.20 out
-      - qwen3.6-plus              # $0.50 in / $3.00 out
-      - kimi-k2.7-code            # $0.95 in / $4.00 out
-      - glm-5.2                   # $1.40 in / $4.40 out
+      - claude-opus-5
+      - claude-opus-5
+      - claude-opus-5
+      - claude-opus-5
 
-  # Client-side per-model request windows for the Go free-quota tier.
-  # Conservative ~90% of the documented 5h estimate (shared $12/5h window).
-  # Models without an entry are not client-side limited (server enforces overall quota).
-  go_quotas:
-    deepseek-v4-flash: { requests: 28000, window_hours: 5 }
-    mimo-v2.5: { requests: 27000, window_hours: 5 }
-    qwen3.5-plus: { requests: 3800, window_hours: 5 }
-    minimax-m2.7: { requests: 3000, window_hours: 5 }
-    minimax-m3: { requests: 2800, window_hours: 5 }
-    minimax-m2.5: { requests: 2700, window_hours: 5 }
-    qwen3.7-plus: { requests: 3800, window_hours: 5 }
-    qwen3.6-plus: { requests: 2900, window_hours: 5 }
-    kimi-k2.5: { requests: 1300, window_hours: 5 }
-    kimi-k2.6: { requests: 1000, window_hours: 5 }
-    kimi-k2.7-code: { requests: 1200, window_hours: 5 }
-    glm-5: { requests: 790, window_hours: 5 }
-    glm-5.1: { requests: 790, window_hours: 5 }
-    glm-5.2: { requests: 790, window_hours: 5 }
-    deepseek-v4-pro: { requests: 3100, window_hours: 5 }
-    mimo-v2.5-pro: { requests: 2900, window_hours: 5 }
-    qwen3.7-max: { requests: 850, window_hours: 5 }
+  # Server-side quota only; no client-side request windows for this provider.
+  go_quotas: {}
 
-  # USD per 1M tokens (input / output) for budget accounting on paid tiers.
-  # Sources: OpenCode Go docs (Jul 2026) + Zen docs. Estimated entries marked est.
+  # USD per 1M tokens, for ledger accounting only — the budget is uncapped, so these
+  # never gate a request. Opus-class list pricing; treat the spend figure as an
+  # estimate unless it is reconciled against the Azure bill.
   prices:
-    deepseek-v4-flash: { input: 0.14, output: 0.28 }
-    mimo-v2.5: { input: 0.14, output: 0.28 }
-    qwen3.5-plus: { input: 0.20, output: 1.20 }
-    minimax-m2.7: { input: 0.30, output: 1.20 }
-    minimax-m3: { input: 0.30, output: 1.20 }
-    minimax-m2.5: { input: 0.30, output: 1.20 }
-    qwen3.7-plus: { input: 0.40, output: 1.60 }
-    qwen3.6-plus: { input: 0.50, output: 3.00 }
-    kimi-k2.5: { input: 0.60, output: 3.00 }
-    kimi-k2.6: { input: 0.95, output: 4.00 }
-    kimi-k2.7-code: { input: 0.95, output: 4.00 }
-    glm-5: { input: 1.00, output: 3.20 }
-    glm-5.1: { input: 1.40, output: 4.40 }
-    glm-5.2: { input: 1.40, output: 4.40 }
-    deepseek-v4-pro: { input: 1.74, output: 3.48 }
-    mimo-v2.5-pro: { input: 1.74, output: 3.48 }
-    qwen3.7-max: { input: 2.50, output: 7.50 }
-    hy3-preview: { input: 1.00, output: 3.00 }      # est
-    mimo-v2-omni: { input: 2.00, output: 5.00 }      # est
-    mimo-v2-pro: { input: 2.00, output: 5.00 }       # est
-    gpt-5-nano: { input: 0.05, output: 0.40 }
-    gpt-5.4-nano: { input: 0.20, output: 1.25 }
+    claude-opus-5: { input: 15.00, output: 75.00 }
 
 review:
   host: "127.0.0.1"
